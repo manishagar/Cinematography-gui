@@ -1,80 +1,163 @@
+
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import fs from 'node:fs'
 
+export default defineConfig(({ mode, command, isPreview }) => {
 
-export default defineConfig(({ mode }) => {
-  // Vite does NOT put .env values on process.env, so read them explicitly.
-  // '' as the third arg loads every key, not just the VITE_ prefixed ones.
+  // Load environment-specific configuration.
   const env = loadEnv(mode, process.cwd(), '')
 
-  const certFile = env.SSL_CRT_FILE || 'D:/dev/cinematography-config/cert.pem'
-  const keyFile = env.SSL_KEY_FILE || 'D:/dev/cinematography-config/key.pem'
+  // SSL certificates are required only for the local development server.
+  const isDevelopment =
+    command === 'serve' &&
+    mode === 'development' &&
+    !isPreview
 
+  const host = env.HOST || 'desktop-s31r7k7'
 
   let https
-  try {
-    https = {
-      cert: fs.readFileSync(certFile),
-      key: fs.readFileSync(keyFile),
+
+  // Development SSL configuration.
+  // Production HTTPS is managed by Nginx.
+  if (isDevelopment) {
+
+    const certFile =
+      env.SSL_CRT_FILE ||
+      'D:/dev/cinematography-config/cert.pem'
+
+    const keyFile =
+      env.SSL_KEY_FILE ||
+      'D:/dev/cinematography-config/key.pem'
+
+    try {
+
+      https = {
+        cert: fs.readFileSync(certFile),
+        key: fs.readFileSync(keyFile),
+      }
+
+      console.info(
+        '[vite.config] Development HTTPS enabled'
+      )
+
+    } catch (err) {
+
+      console.warn(
+        `[vite.config] ${err.message}; falling back to HTTP`
+      )
+
     }
-  } catch (err) {
-    console.warn(`[vite.config] ${err.message}; falling back to HTTP`)
+
   }
 
   return {
+
     plugins: [react()],
 
+    // Application is deployed at the domain root.
+    base: '/',
+
+    // Local development server configuration.
     server: {
-      // Port 3000 is load-bearing: the registered OAuth redirect URI encodes
-      // it. strictPort makes a busy port fail loudly instead of drifting to
-      // 3001 and silently breaking /authcallback.
+
+      // Port 3000 is required for the registered OAuth redirect URI.
+      // strictPort prevents Vite from switching to another port.
       port: 3000,
+
       strictPort: true,
-      host : env.HOST || 'desktop-s31r7k7',
-      allowedHosts: [env.HOST || 'desktop-s31r7k7', 'localhost', '127.0.0.1'],
-      https,
+
+      host: host,
+
+      allowedHosts: [
+        host,
+        'localhost',
+        '127.0.0.1'
+      ],
+
+      https: https,
+
     },
 
+    // Production build configuration.
     build: {
-      // outDir stays 'build' so deploy.ps1 and the Azure pipeline are
-      // unchanged. assetsDir is Vite's default 'assets', which is what
-      // nginx.conf's `location /assets/` block is written for.
+
+      // Retain existing deployment directory.
       outDir: 'build',
+
       assetsDir: 'assets',
-      target: ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14'],
+
+      // Remove old build files before generating a new build.
+      emptyOutDir: true,
+
+      target: [
+        'es2020',
+        'chrome87',
+        'edge88',
+        'firefox78',
+        'safari14'
+      ],
+
       sourcemap: false,
-      // exceljs ships as one prebuilt ~940 kB file that cannot be split. It is
-      // loaded with import() only when a user exports to Excel, never on page
-      // load, so the limit is raised just enough to cover it. Every other
-      // chunk is well under 500 kB.
+
+      // ExcelJS is loaded dynamically during Excel export.
       chunkSizeWarningLimit: 1000,
+
       rollupOptions: {
+
         output: {
-          // Split large libraries out of the app bundle so each stays under
-          // the 500 kB warning limit and browsers cache them across releases.
+
+          // Split large libraries into separate chunks.
           manualChunks(id) {
+
             if (!id.includes('node_modules')) return
-            // CSS must stay in import order: the app's sidebar/header styles
-            // load before bootstrap.min.css, and the UI depends on Bootstrap
-            // winning. Chunking library CSS would reorder it.
+
+            // Retain CSS import order.
             if (id.endsWith('.css')) return
-            // Left to Rollup so it gets its own chunk, loaded only on export.
-            if (/[\\/]node_modules[\\/]exceljs[\\/]/.test(id)) return
-            if (/[\\/]node_modules[\\/](@mui|@emotion)[\\/]/.test(id)) return 'mui'
-            if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) return 'react'
-            if (/[\\/]node_modules[\\/](bootstrap|react-bootstrap|@restart|@popperjs)[\\/]/.test(id)) return 'bootstrap'
+
+            // ExcelJS is loaded dynamically.
+            if (
+              /[\\/]node_modules[\\/]exceljs[\\/]/.test(id)
+            ) return
+
+            // Material UI and Emotion.
+            if (
+              /[\\/]node_modules[\\/](@mui|@emotion)[\\/]/.test(id)
+            ) return 'mui'
+
+            // React and React Router.
+            if (
+              /[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)
+            ) return 'react'
+
+            // Bootstrap libraries.
+            if (
+              /[\\/]node_modules[\\/](bootstrap|react-bootstrap|@restart|@popperjs)[\\/]/.test(id)
+            ) return 'bootstrap'
+
             return 'vendor'
+
           },
+
         },
+
       },
+
     },
 
+    // Test configuration.
     test: {
+
       globals: true,
+
       environment: 'jsdom',
+
       setupFiles: './src/setupTests.js',
+
       css: true,
+
     },
+
   }
+
 })
