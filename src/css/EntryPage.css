@@ -37,3 +37,147 @@ html, body, #root { margin: 0; min-height: 100%; }
   .entry-orbit { top: 12%; }
 }
 @media (prefers-reduced-motion: reduce) { .entry-logo, .entry-button { transition: none; } }
+/* Entry Button */
+
+button.entry-button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* Development Popup Overlay */
+
+.development-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(6px);
+}
+
+/* Development Popup */
+
+.development-modal {
+  position: relative;
+  width: 100%;
+  max-width: 450px;
+  box-sizing: border-box;
+  padding: 40px 30px;
+  background: #171717;
+  border: 1px solid #d4af37;
+  border-radius: 18px;
+  text-align: center;
+  color: #ffffff;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.5);
+  animation: developmentPopup 0.3s ease;
+}
+
+/* Close Icon */
+
+.development-close-icon {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  font-size: 28px;
+  cursor: pointer;
+}
+
+.development-close-icon:hover {
+  color: #d4af37;
+}
+
+/* Development Icon */
+
+.development-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 75px;
+  height: 75px;
+  margin: 0 auto 20px;
+  background: rgba(212, 175, 55, 0.12);
+  border-radius: 50%;
+  font-size: 36px;
+}
+
+/* Popup Heading */
+
+.development-modal h2 {
+  margin: 0 0 12px;
+  color: #d4af37;
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.development-modal h3 {
+  margin: 0 0 18px;
+  color: #ffffff;
+  font-size: 22px;
+}
+
+.development-modal p {
+  margin: 10px 0;
+  color: #dddddd;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.development-modal .development-description {
+  color: #aaaaaa;
+  font-size: 14px;
+}
+
+/* Close Button */
+
+.development-close-button {
+  margin-top: 24px;
+  padding: 12px 45px;
+  background: #d4af37;
+  color: #171717;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.development-close-button:hover {
+  background: #f1d675;
+}
+
+/* Popup Animation */
+
+@keyframes developmentPopup {
+  from {
+    opacity: 0;
+    transform: translateY(15px) scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Mobile Responsive */
+
+@media (max-width: 480px) {
+  .development-modal {
+    padding: 35px 20px;
+  }
+
+  .development-modal h2 {
+    font-size: 26px;
+  }
+
+  .development-modal h3 {
+    font-size: 18px;
+  }
+}
