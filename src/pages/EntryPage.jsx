@@ -175,6 +175,18 @@ export default function EntryPage() {
               experience for you. Stay tuned!
             </p>
 
+            <div className="development-contact">
+              <p className="development-contact-label">
+                For any queries, please contact:
+              </p>
+              <a
+                href="tel:+917669990006"
+                className="development-contact-number"
+              >
+                📞 +91 76699 90006
+              </a>
+            </div>
+
             <button
               type="button"
               className="development-close-button"

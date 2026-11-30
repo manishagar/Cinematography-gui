@@ -181,3 +181,33 @@ button.entry-button {
     font-size: 18px;
   }
 }
+
+/* Coming Soon popup contact details */
+
+.development-contact {
+  margin: 20px 0 24px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(212, 175, 55, 0.25);
+  text-align: center;
+}
+
+.development-contact .development-contact-label {
+  color: #ffffff;
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+
+.development-contact-number {
+  display: inline-block;
+  color: #d4af37;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+
+.development-contact-number:hover {
+  color: #f5d76e;
+  text-decoration: underline;
+}
