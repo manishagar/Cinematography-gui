@@ -24,6 +24,32 @@ const encodeBase64 = (value) => {
   return btoa(binary);
 };
 
+const getLoginErrorMessage = (responseData, fallback = "") => {
+  const rawMessages = typeof responseData === "string"
+    ? [responseData]
+    : [
+      ...(Array.isArray(responseData?.messages)
+        ? responseData.messages
+        : responseData?.messages ? [responseData.messages] : []),
+      ...(responseData?.message ? [responseData.message] : []),
+    ];
+
+  const messages = rawMessages
+    .map((message) =>
+      typeof message === "string"
+        ? message
+        : message?.defaultMessage || message?.message || ""
+    )
+    .flatMap((message) => message.split(/\n|,\s*/))
+    .map((message) => message.trim())
+    .filter((message) =>
+      message &&
+      !/^API executed with (?:errors|warnings)!?$/i.test(message)
+    );
+
+  return [...new Set(messages)].join(", ") || fallback;
+};
+
 const ShreeVaniAdminLogin = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -88,14 +114,9 @@ const ShreeVaniAdminLogin = () => {
 
       // Step 6: Validate API status
       if (status !== "SUCCESS") {
-        const message =
-          Array.isArray(result.messages) &&
-            result.messages.length > 0
-            ? result.messages.join(", ")
-            : result.message ||
-            "Invalid username or password.";
-
-        throw new Error(message);
+        throw new Error(
+          getLoginErrorMessage(result, "Invalid username or password.")
+        );
       }
 
       // Step 7: Extract token
@@ -122,46 +143,22 @@ const ShreeVaniAdminLogin = () => {
     } catch (err) {
       const responseData = err.response?.data;
 
-      const messages = responseData?.messages;
-
       if (handlePasswordExpiry(responseData)) return;
 
-      let errorMessage =
-        "Unable to sign in. Please try again.";
+      let errorMessage = getLoginErrorMessage(
+        responseData ?? err.message
+      );
 
-      if (
-        Array.isArray(messages) &&
-        messages.length > 0
-      ) {
-
-        errorMessage = messages.join(", ");
-
-      } else if (
-        typeof responseData?.message === "string"
-      ) {
-
-        errorMessage = responseData.message;
-
-      } else if (err.response?.status === 401) {
-
+      if (!errorMessage && err.response?.status === 401) {
         errorMessage = "Invalid username or password.";
-
-      } else if (err.response?.status === 403) {
-
+      } else if (!errorMessage && err.response?.status === 403) {
         errorMessage = "Access denied.";
-
-      } else if (err.response?.status >= 500) {
-
+      } else if (!errorMessage && err.response?.status >= 500) {
         errorMessage = "Server error. Please try again later.";
-
-      } else if (err.request) {
-
-        errorMessage =
-          "Unable to connect to the backend server.";
-
-      } else if (err.message) {
-
-        errorMessage = err.message;
+      } else if (!errorMessage && err.request) {
+        errorMessage = "Unable to connect to the backend server.";
+      } else if (!errorMessage) {
+        errorMessage = err.message || "Unable to sign in. Please try again.";
       }
 
       setError(errorMessage);

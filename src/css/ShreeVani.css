@@ -656,3 +656,112 @@ a.sv-social-icon:focus-visible { outline: 3px solid #e96500; outline-offset: 3px
 @media(max-width:950px){.sv-header-main{padding:12px 20px}.sv-nav{gap:18px}.sv-brand strong{font-size:21px}.sv-brand img{width:58px;height:58px}.sv-about-inner{gap:40px}.sv-services-grid{gap:16px}.sv-service-image{height:210px}.sv-service-body{padding:22px}}
 @media(max-width:720px){.sv-topline{font-size:9px;letter-spacing:1px}.sv-header-main{min-height:78px}.sv-brand strong{font-size:19px}.sv-brand span{font-size:7px;letter-spacing:1px}.sv-brand img{width:52px;height:52px}.sv-menu-button{display:block}.sv-admin-btn{padding:10px;font-size:11px}.sv-nav{display:none;position:absolute;top:100%;left:0;right:0;background:#fffdf8;padding:18px 25px 25px;box-shadow:0 16px 22px #321a1820;flex-direction:column;align-items:stretch;gap:5px}.sv-nav.sv-nav-open{display:flex}.sv-dropdown-menu{position:static;box-shadow:none}.sv-hero{min-height:540px}.sv-hero-inner{padding:85px 22px}.sv-hero h1{letter-spacing:-1px}.sv-hero p{font-size:15px}.sv-hero-bottom{font-size:8px;letter-spacing:1px}.sv-section{padding:65px 20px}.sv-intro{padding-bottom:15px}.sv-services-grid{grid-template-columns:1fr}.sv-service-image{height:260px}.sv-section-heading{align-items:start;flex-direction:column}.sv-about-section{padding:65px 20px}.sv-about-inner{grid-template-columns:1fr;gap:40px}.sv-about-image img{height:350px}.sv-about-image{min-height:350px}.sv-contact-layout{grid-template-columns:1fr}.sv-contact-card,.sv-map-card{padding:25px}.sv-footer{padding:30px 20px;flex-direction:column;align-items:flex-start}.sv-inner-hero{padding:75px 20px}}
 @media(prefers-reduced-motion:reduce){.sv-page *{transition:none!important;scroll-behavior:auto!important}}
+/* =========================================
+   Shree Vani Header - Navigation Menu Fix
+   ========================================= */
+
+.sv-header .sv-nav .sv-nav-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: #501c23;
+    background: transparent;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 6px;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.2s ease,
+                color 0.2s ease;
+}
+
+/* Hover menu */
+.sv-header .sv-nav .sv-nav-link:hover {
+    background: #f3e4d6;
+    color: #501c23;
+}
+
+/* Active menu */
+.sv-header .sv-nav .sv-nav-link.active,
+.sv-header .sv-nav .sv-nav-link.active:hover {
+    background: #501c23;
+    color: #ffffff;
+}
+
+/* Services dropdown arrow */
+.sv-header .sv-dropdown-toggle span {
+    color: inherit;
+    font-size: 14px;
+}
+
+/* Navigation spacing */
+.sv-header .sv-nav {
+    gap: 15px;
+}
+
+/* Services dropdown menu */
+.sv-header .sv-dropdown-menu {
+    background: #ffffff;
+    border: 1px solid #ead8c7;
+    border-radius: 8px;
+    min-width: 190px;
+}
+
+/* Dropdown menu links */
+.sv-header .sv-dropdown-menu a {
+    display: block;
+    padding: 12px 16px;
+    color: #501c23;
+    background: transparent;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: 5px;
+}
+
+/* Dropdown hover */
+.sv-header .sv-dropdown-menu a:hover {
+    background: #f3e4d6;
+    color: #501c23;
+}
+
+/* Dropdown active */
+.sv-header .sv-dropdown-menu a.active {
+    background: #501c23;
+    color: #ffffff;
+}
+
+/* Keyboard accessibility */
+.sv-header .sv-nav-link:focus-visible,
+.sv-header .sv-dropdown-menu a:focus-visible {
+    outline: 2px solid #501c23;
+    outline-offset: 3px;
+}
+
+/* Mobile navigation */
+@media (max-width: 720px) {
+    .sv-header .sv-nav {
+        gap: 6px;
+    }
+
+    .sv-header .sv-nav .sv-nav-link {
+        width: 100%;
+        justify-content: flex-start;
+        padding: 12px 16px;
+    }
+
+    .sv-header .sv-dropdown {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .sv-header .sv-dropdown-menu {
+        width: 100%;
+        transform: none;
+    }
+}

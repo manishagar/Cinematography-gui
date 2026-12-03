@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import {
   Navigate,
   Route,
@@ -17,7 +18,7 @@ import ShreeVaniContact from "./pages/ShreeVaniContact";
 import ShreeVaniAdminLogin from "./components/ShreeVaniAdminLogin.jsx";
 import ShreeVaniAdminDashboard from "./pages/ShreeVaniAdminDashboard";
 
-import BannerManagement from "./pages/BannerManagement";
+const BannerManagement = lazy(() => import("./pages/BannerManagement"));
 import ChangePassword from "./components/ChangePassword.jsx";
 
 export default function App() {
@@ -85,7 +86,11 @@ export default function App() {
         {/* Banner Management */}
         <Route
           path="/shree-vani/admin/banner"
-          element={<BannerManagement />}
+          element={
+            <Suspense fallback={<div role="status">Loading...</div>}>
+              <BannerManagement />
+            </Suspense>
+          }
         />
 
         {/* Normal Change Password */}

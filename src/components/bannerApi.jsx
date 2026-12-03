@@ -5,6 +5,12 @@ function headers() {
   if (!token) throw new Error('Please sign in as admin.');
   return { Authorization: `Bearer ${token}` };
 }
+function adminUsername() {
+  const username = sessionStorage.getItem('svAdminUsername')?.trim();
+  if (!username) throw new Error('Username is missing from the login session. Please sign in again.');
+  return username;
+}
+
 const GENERIC_ERROR = /^API executed with errors!?$/i;
 
 function getResponseData(error) {
@@ -146,6 +152,7 @@ function validateResponse(data) {
 }
 
 export async function createBanner(details, file) {
+  details = { ...details, createdBy: adminUsername() };
   if (details.bannerType === 'TEXT') {
     const { data } = await api.post('/admin/users/admin/banner/add', details, {
       headers: { ...headers(), 'Content-Type': 'application/json' },
@@ -161,15 +168,15 @@ export async function createBanner(details, file) {
   validateResponse(data);
   return data.data;
 }
-export async function listBanners(page = 0, admin = false, signal) {
+export async function listBanners(page = 0, admin = false, signal, bannerType) {
   const { data } = await api.get(admin ? '/admin/users/admin/banners' : '/api/public/banners', {
-    params: { page, size: 12 }, signal, ...(admin ? { headers: headers() } : {}),
+    params: { page, size: 12, ...(bannerType ? { bannerType } : {}) }, signal, ...(admin ? { headers: headers() } : {}),
   });
   if (String(data?.status || '').toUpperCase() !== 'SUCCESS') throw new Error(responseMessage(data) || 'Unable to load banners.');
   return data.data;
 }
 export async function deactivateBanner(id) {
-  const { data } = await api.delete(`/admin/users/admin/banners/${id}`, { headers: headers() });
+  const { data } = await api.delete(`/admin/users/admin/banners/${id}`, { headers: headers(), params: { modifiedBy: adminUsername() } });
   if (String(data?.status || '').toUpperCase() !== 'SUCCESS') throw new Error(responseMessage(data) || 'Unable to deactivate banner.');
 }
 export async function fetchBannerImage(path, admin = false, signal) {
@@ -177,4 +184,44 @@ export async function fetchBannerImage(path, admin = false, signal) {
     responseType: 'blob', signal, ...(admin ? { headers: headers() } : {}),
   });
   return data;
+}
+
+export async function getBannerDetails(bannerType, signal) {
+
+  const { data } = await api.get(
+    '/admin/users/admin/banners',
+    {
+      params: { bannerType },
+      signal,
+      headers: headers()
+    }
+  );
+
+  validateResponse(data);
+
+  // No data available
+  if (data.data == null) {
+    return [];
+  }
+
+  // Validate response structure
+  if (!Array.isArray(data.data)) {
+    throw new Error('Invalid banner list response.');
+  }
+
+  return data.data;
+}
+export async function updateBanner(id, details, file) {
+  details = { ...details, modifiedBy: adminUsername() };
+  let body = details;
+  let requestHeaders = { ...headers(), 'Content-Type': 'application/json' };
+  if (details.bannerType === 'IMAGE') {
+    body = new FormData();
+    body.append('bannerDetails', new Blob([JSON.stringify(details)], { type: 'application/json' }));
+    if (file) body.append('file', file);
+    requestHeaders = headers();
+  }
+  const { data } = await api.put(`/admin/users/admin/banners/${id}`, body, { headers: requestHeaders });
+  validateResponse(data);
+  return data.data;
 }
