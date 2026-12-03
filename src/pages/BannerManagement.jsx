@@ -124,7 +124,7 @@ export default function BannerManagement() {
     setFieldErrors(previous => { const next = { ...previous }; delete next.image; return next; });
     const selected = event.target.files?.[0];
     if (!selected) { setFile(null); return; }
-    if (!['image/png', 'image/jpeg'].includes(selected.type) || selected.size === 0 || selected.size > 10 * 1024 * 1024) {
+    if (!['image/png', 'image/jpeg','image/jfif','image/x-jfif'].includes(selected.type) || selected.size === 0 || selected.size > 10 * 1024 * 1024) {
       setError('Choose a nonempty PNG or JPEG file up to 10 MB.');
       event.target.value = ''; setFile(null); return;
     }
