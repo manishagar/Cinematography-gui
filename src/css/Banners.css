@@ -596,14 +596,94 @@
 
 /* Append these rules to your existing src/css/Banners.css */
 .svb-field .svb-field-error {
-  display: block;
-  color: #dc2626;
-  font-size: 13px;
-  font-weight: 500;
-  margin-top: 5px;
-  white-space: pre-line;
+    display: block;
+    color: #dc2626;
+    font-size: 13px;
+    font-weight: 500;
+    margin-top: 5px;
+    white-space: pre-line;
 }
 
 .svb-field .svb-input-error {
-  border: 1px solid #dc2626;
+    border: 1px solid #dc2626;
+}
+
+.svb-ag-grid {
+    width: 100%;
+    height: 460px;
+    min-width: 0;
+}
+
+.svb-grid-action {
+    background: #b8522c;
+    color: white;
+    border: 0;
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+}
+
+.svb-grid-action:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.svb-ag-grid {
+    height: 650px;
+}
+
+.svb-grid-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 100%;
+}
+
+.svb-grid-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    background: white;
+    cursor: pointer;
+}
+
+.svb-icon-edit {
+    color: #b8522c;
+}
+
+.svb-icon-deactivate {
+    color: #b42318;
+}
+
+.svb-grid-actions button:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+/* Hide record count from AG Grid pagination */
+.svb-ag-grid .ag-paging-row-summary-panel {
+    display: none !important;
+}
+
+/* Save, Update and Cancel button alignment */
+
+.svb-form-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.svb-admin-shell .svb-form-actions .svb-primary {
+    width: 160px;
+    min-height: 49px;
+    padding: 14px 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
 }

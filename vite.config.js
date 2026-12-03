@@ -1,26 +1,21 @@
-
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import fs from 'node:fs'
 
 export default defineConfig(({ mode, command, isPreview }) => {
 
-  // Load environment-specific configuration.
+  // Load all environment variables
   const env = loadEnv(mode, process.cwd(), '')
 
-  // SSL certificates are required only for the local development server.
   const isDevelopment =
     command === 'serve' &&
     mode === 'development' &&
     !isPreview
 
-  const host = env.HOST || 'desktop-s31r7k7'
+    const host = env.HOST || 'desktop-s31r7k7'
 
-  let https
 
-  // Development SSL configuration.
-  // Production HTTPS is managed by Nginx.
-  if (isDevelopment) {
+   if (isDevelopment) {
 
     const certFile =
       env.SSL_CRT_FILE ||
@@ -55,14 +50,8 @@ export default defineConfig(({ mode, command, isPreview }) => {
 
     plugins: [react()],
 
-    // Application is deployed at the domain root.
-    base: '/',
-
-    // Local development server configuration.
     server: {
 
-      // Port 3000 is required for the registered OAuth redirect URI.
-      // strictPort prevents Vite from switching to another port.
       port: 3000,
 
       strictPort: true,
@@ -79,16 +68,11 @@ export default defineConfig(({ mode, command, isPreview }) => {
 
     },
 
-    // Production build configuration.
     build: {
 
-      // Retain existing deployment directory.
       outDir: 'build',
 
       assetsDir: 'assets',
-
-      // Remove old build files before generating a new build.
-      emptyOutDir: true,
 
       target: [
         'es2020',
@@ -100,41 +84,50 @@ export default defineConfig(({ mode, command, isPreview }) => {
 
       sourcemap: false,
 
-      // ExcelJS is loaded dynamically during Excel export.
       chunkSizeWarningLimit: 1000,
 
       rollupOptions: {
 
         output: {
 
-          // Split large libraries into separate chunks.
           manualChunks(id) {
 
-            if (!id.includes('node_modules')) return
+            // Application source code
+            if (!id.includes('node_modules')) {
+              return
+            }
 
-            // Retain CSS import order.
-            if (id.endsWith('.css')) return
+            // Preserve CSS import order
+            if (id.endsWith('.css')) {
+              return
+            }
 
-            // ExcelJS is loaded dynamically.
-            if (
-              /[\\/]node_modules[\\/]exceljs[\\/]/.test(id)
-            ) return
+            // ExcelJS - retain dynamic import
+            if (/[\\/]node_modules[\\/]exceljs[\\/]/.test(id)) {
+              return
+            }
 
-            // Material UI and Emotion.
-            if (
-              /[\\/]node_modules[\\/](@mui|@emotion)[\\/]/.test(id)
-            ) return 'mui'
+            // AG Grid
+            if (/[\\/]node_modules[\\/](ag-grid-community|ag-grid-react)[\\/]/.test(id)) {
+              return 'ag-grid'
+            }
 
-            // React and React Router.
-            if (
-              /[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)
-            ) return 'react'
+            // Material UI and Emotion
+            if (/[\\/]node_modules[\\/](@mui|@emotion)[\\/]/.test(id)) {
+              return 'mui'
+            }
 
-            // Bootstrap libraries.
-            if (
-              /[\\/]node_modules[\\/](bootstrap|react-bootstrap|@restart|@popperjs)[\\/]/.test(id)
-            ) return 'bootstrap'
+            // React and React Router
+            if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) {
+              return 'react'
+            }
 
+            // Bootstrap
+            if (/[\\/]node_modules[\\/](bootstrap|react-bootstrap|@restart|@popperjs)[\\/]/.test(id)) {
+              return 'bootstrap'
+            }
+
+            // Other third-party libraries
             return 'vendor'
 
           },
@@ -145,7 +138,6 @@ export default defineConfig(({ mode, command, isPreview }) => {
 
     },
 
-    // Test configuration.
     test: {
 
       globals: true,

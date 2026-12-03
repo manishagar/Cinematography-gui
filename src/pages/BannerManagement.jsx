@@ -1,10 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Image, Folder, FileText, Users, ChartNoAxesColumn, Settings, LogOut, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Image, Folder, FileText, Users, ChartNoAxesColumn, Settings, LogOut, Menu, X, Pencil, Ban } from 'lucide-react';
 import api from '../utils/axiosConfig';
 import '../css/ShreeVaniAdminDashboard.css';
-import BannerCard from '../components/BannerCard';
-import { apiError, getFieldErrors, getGeneralErrors, createBanner, deactivateBanner, listBanners } from '../components/bannerApi';
+import { AgGridReact } from 'ag-grid-react';
+import { AllCommunityModule, ModuleRegistry, themeQuartz } from 'ag-grid-community';
+
+ModuleRegistry.registerModules([AllCommunityModule]);
+const bannerGridTheme = themeQuartz.withParams({ accentColor: '#b8522c', headerBackgroundColor: '#f7f3ef', foregroundColor: '#34233c' });
+import { apiError, getFieldErrors, getGeneralErrors, createBanner, deactivateBanner, getBannerDetails, updateBanner, fetchBannerImage } from '../components/bannerApi';
 import '../css/Banners.css';
 
 const menuItems = [
@@ -67,8 +71,10 @@ export default function BannerManagement() {
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [message, setMessage] = useState('');
-  const [result, setResult] = useState({ items: [], totalPages: 0 });
-  const [page, setPage] = useState(0);
+  const [rowData, setRowData] = useState([]);
+  const [editingId, setEditingId] = useState(null);
+  const gridRef = useRef(null);
+  const editorRef = useRef(null);
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
@@ -76,19 +82,28 @@ export default function BannerManagement() {
   const fileInput = useRef(null);
 
   useEffect(() => {
-    if (!file) { setPreview(''); return; }
+    if (!file) {
+      setPreview('');
+      if (!editingId || !form.imageUrl) return;
+      const controller = new AbortController();
+      let url;
+      fetchBannerImage(form.imageUrl, true, controller.signal).then(blob => {
+        if (!controller.signal.aborted) { url = URL.createObjectURL(blob); setPreview(url); }
+      }).catch(() => {});
+      return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
+    }
     const url = URL.createObjectURL(file); setPreview(url);
     return () => URL.revokeObjectURL(url);
-  }, [file]);
+  }, [file, editingId, form.imageUrl]);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setListError('');
-    listBanners(page, true, controller.signal)
-      .then(data => { if (!controller.signal.aborted) setResult(data); })
+    getBannerDetails(form.bannerType, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setRowData(data); })
       .catch(err => { if (!controller.signal.aborted) setListError(apiError(err)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [page, reload]);
+  }, [reload, form.bannerType]);
 
   function change(event) {
     const { name, value, type, checked } = event.target;
@@ -96,7 +111,11 @@ export default function BannerManagement() {
     setFieldErrors(previous => { const next = { ...previous }; delete next[name]; return next; });
   }
   function chooseType(type) {
-    setForm(previous => ({ ...previous, bannerType: type }));
+    setEditingId(null);
+    setRowData([]);
+    gridRef.current?.api?.paginationGoToFirstPage();
+    setLoading(true);
+    setForm({ ...initial, bannerType: type });
     setFile(null); setError(''); setFieldErrors({});
     if (fileInput.current) fileInput.current.value = '';
   }
@@ -105,7 +124,7 @@ export default function BannerManagement() {
     setFieldErrors(previous => { const next = { ...previous }; delete next.image; return next; });
     const selected = event.target.files?.[0];
     if (!selected) { setFile(null); return; }
-    if (!['image/png', 'image/jpeg'].includes(selected.type) || selected.size === 0 || selected.size > 10 * 1024 * 1024) {
+    if (!['image/png', 'image/jpeg','image/jfif','image/x-jfif'].includes(selected.type) || selected.size === 0 || selected.size > 10 * 1024 * 1024) {
       setError('Choose a nonempty PNG or JPEG file up to 10 MB.');
       event.target.value = ''; setFile(null); return;
     }
@@ -143,12 +162,14 @@ export default function BannerManagement() {
         startsAt,
         endsAt,
       };
-      await createBanner(requestData, file);
-      setMessage('Banner saved successfully.');
-      setForm(initial);
+      if (editingId !== null) await updateBanner(editingId, requestData, file);
+      else await createBanner(requestData, file);
+      setMessage(editingId !== null ? 'Banner updated successfully.' : 'Banner saved successfully.');
+      setEditingId(null);
+      setForm({ ...initial, bannerType: form.bannerType });
       setFile(null);
       if (fileInput.current) fileInput.current.value = '';
-      setPage(0);
+      gridRef.current?.api?.paginationGoToFirstPage();
       setReload(value => value + 1);
     } catch (err) {
       const fields = getFieldErrors(err);
@@ -160,11 +181,34 @@ export default function BannerManagement() {
     }
   }
 
+  function cancelEdit() {
+    setEditingId(null); setForm({ ...initial, bannerType: form.bannerType });
+    setFile(null); setError(''); setFieldErrors({});
+    if (fileInput.current) fileInput.current.value = '';
+  }
+  function editBanner(data) {
+    if (savingRef.current || deactivating !== null) return;
+    const localDate = value => {
+      if (!value) return '';
+      const date = new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : value + 'Z');
+      if (Number.isNaN(date.getTime())) return '';
+      return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    };
+    setEditingId(data.bannerId);
+    setForm({
+      ...initial, ...data, title: data.title ?? '', subtitle: data.subtitle ?? '', altText: data.altText ?? '',
+      backgroundColor: data.backgroundColor ?? initial.backgroundColor, textColor: data.textColor ?? initial.textColor,
+      startsAt: localDate(data.startsAt), endsAt: localDate(data.endsAt)
+    });
+    setFile(null); setError(''); setFieldErrors({}); setMessage('');
+    editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   async function deactivate(id) {
-    if (deactivating !== null) return;
+    if (deactivating !== null || savingRef.current) return;
+    if (!window.confirm("Deactivate this banner?")) return;
     setDeactivating(id); setMessage(''); setListError('');
     try {
-      await deactivateBanner(id); setMessage('Banner deactivated successfully.');
+      await deactivateBanner(id); if (editingId === id) cancelEdit(); setMessage('Banner deactivated successfully.');
       setReload(value => value + 1);
     } catch (err) { setListError(apiError(err)); }
     finally { setDeactivating(null); }
@@ -200,22 +244,22 @@ export default function BannerManagement() {
         <strong>Banner Management</strong>
       </header>
       <main className="svb-management">
-        <div className="svb-workspace"><div className="svb-page-heading"><div><span className="svb-kicker">CONTENT STUDIO</span><h1>Banner Management</h1><p>Create beautiful announcements and manage your website banners in one place.</p></div><span className="svb-heading-mark">✦</span></div>
+        <div className="svb-workspace"><div className="svb-page-heading"><div><span className="svb-kicker">CONTENT STUDIO</span><h1>Banner Management</h1></div><span className="svb-heading-mark">✦</span></div>
 
           {message && <p className="svb-success" role="status">{message}</p>}
           <div className="svb-editor-layout">
-            <form className="svb-form" onSubmit={submit} noValidate>
+            <form ref={editorRef} className="svb-form" onSubmit={submit} noValidate>
               <fieldset disabled={saving}>
-                <legend>Create a banner</legend><p className="svb-form-intro">Choose a format, personalize the design, and preview before publishing.</p>
+                <legend>{editingId !== null ? `Update banner #${editingId}` : "Create a banner"}</legend><p className="svb-form-intro">Choose a format, personalize the design, and preview before publishing.</p>
                 <div className="svb-radio-group">
-                  <label><input type="radio" name="bannerType" value="IMAGE" checked={form.bannerType === 'IMAGE'} onChange={() => chooseType('IMAGE')} /> Upload Image</label>
-                  <label><input type="radio" name="bannerType" value="TEXT" checked={form.bannerType === 'TEXT'} onChange={() => chooseType('TEXT')} /> Write Text</label>
+                  <label><input type="radio" name="bannerType" disabled={editingId !== null} value="IMAGE" checked={form.bannerType === 'IMAGE'} onChange={() => chooseType('IMAGE')} /> Upload Image</label>
+                  <label><input type="radio" name="bannerType" disabled={editingId !== null} value="TEXT" checked={form.bannerType === 'TEXT'} onChange={() => chooseType('TEXT')} /> Write Text</label>
                 </div>
                 {fieldErrors.bannerType && <small className="svb-field-error" role="alert">{fieldErrors.bannerType}</small>}
                 {form.bannerType === 'IMAGE' && <div className="svb-field">
                   <label htmlFor="svb-image">Banner image</label>
                   <input ref={fileInput} id="svb-image" type="file" accept="image/png,image/jpeg" onChange={chooseFile} />
-                  <small>PNG or JPEG, maximum 10 MB. Suggested shape: 16:9.</small>{fieldErrors.image && <small className="svb-field-error" role="alert">{fieldErrors.image}</small>}
+                  <small>{editingId !== null ? "Choose a replacement image or leave empty to retain the existing image." : "PNG or JPEG, maximum 10 MB. Suggested shape: 16:9."}</small>{fieldErrors.image && <small className="svb-field-error" role="alert">{fieldErrors.image}</small>}
                 </div>}
 
                 <div className="svb-field">
@@ -255,11 +299,33 @@ export default function BannerManagement() {
                   <div className="svb-field"><label htmlFor="svb-start">Start date (optional)</label><input id="svb-start" type="datetime-local" name="startsAt" value={form.startsAt} onChange={change} />{fieldErrors.startsAt && <small className="svb-field-error" role="alert">{fieldErrors.startsAt}</small>}</div>
                   <div className="svb-field"><label htmlFor="svb-end">End date (optional)</label><input id="svb-end" type="datetime-local" name="endsAt" value={form.endsAt} onChange={change} />{fieldErrors.endsAt && <small className="svb-field-error" role="alert">{fieldErrors.endsAt}</small>}</div>
                 </div>
-                <small>Dates use your browser’s local time zone and are sent to the server as UTC.</small>
-                <label className="svb-checkbox"><input type="checkbox" name="active" checked={form.active} onChange={change} /> Active</label>
+                <label className="svb-checkbox"><input type="checkbox" name="active" disabled={editingId !== null} checked={form.active} onChange={change} /> Active</label>
                 {fieldErrors.active && <small className="svb-field-error" role="alert">{fieldErrors.active}</small>}
                 {error && <p role="alert" className="svb-error" style={{ whiteSpace: 'pre-line' }}>{error}</p>}
-                <button className="svb-primary" type="submit">{saving ? 'Saving...' : 'Save Banner'}</button>
+                <div className="svb-form-actions">
+
+                  <button
+                    className="svb-primary"
+                    type="submit"
+                  >
+                    {saving
+                      ? 'Saving...'
+                      : editingId !== null
+                        ? 'Update Banner'
+                        : 'Save Banner'}
+                  </button>
+
+                  {editingId !== null && (
+                    <button
+                      type="button"
+                      className="svb-primary"
+                      onClick={cancelEdit}
+                    >
+                      Cancel Update
+                    </button>
+                  )}
+
+                </div>
               </fieldset>
             </form>
             <aside className="svb-preview" aria-label="Banner preview">
@@ -271,20 +337,104 @@ export default function BannerManagement() {
             </aside>
           </div>
           <section className="svb-library" aria-labelledby="svb-saved-heading">
-            <div className="svb-library-heading"><div><span className="svb-kicker">YOUR COLLECTION</span><h2 id="svb-saved-heading">Saved banners</h2></div></div>
+            <div className="svb-library-heading"><div><span className="svb-kicker">YOUR COLLECTION</span><h2 id="svb-saved-heading">Saved {form.bannerType === 'TEXT' ? 'Text' : 'Image'} banners</h2></div><span>Total records: {rowData.length}</span></div>
             {loading ? <p className="svb-list-status" role="status">Loading banners...</p> : listError ? <p className="svb-error" role="alert">{listError}</p> : <>
-              {!result.items.length && <p className="svb-list-status">No banners yet. Create your first banner above.</p>}
-              <div className="svb-grid">{result.items.map(banner => <div className="svb-saved-tile" key={(banner.bannerId ?? banner.id)}>
-                <BannerCard banner={banner} admin />
-                <div className="svb-card-actions"><span>{banner.bannerType} · {banner.active ? 'Enabled (subject to schedule)' : 'Inactive'}</span>
-                  {banner.active && <button disabled={deactivating !== null} onClick={() => deactivate((banner.bannerId ?? banner.id))}>{deactivating === (banner.bannerId ?? banner.id) ? 'Deactivating...' : 'Deactivate'}</button>}
-                </div>
-              </div>)}</div>
-              {result.totalPages > 1 && <nav className="svb-pagination" aria-label="Admin banner pages">
-                <button disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</button>
-                <span>Page {page + 1} of {result.totalPages}</span>
-                <button disabled={page + 1 >= result.totalPages} onClick={() => setPage(p => p + 1)}>Next</button>
-              </nav>}
+              <div className="svb-ag-grid">
+                <AgGridReact
+                  theme={bannerGridTheme}
+                  ref={gridRef}
+                  rowData={rowData}
+                  pagination={true}
+                  paginationPageSize={10}
+                  paginationPageSizeSelector={[10, 20, 50, 100]}
+                  getRowId={({ data }) => String(data.bannerId ?? data.id)}
+                  defaultColDef={{ resizable: true, sortable: true, filter: true, flex: 1, minWidth: 120 }}
+                  overlayNoRowsTemplate="No banners found for the selected type."
+                  columnDefs={[
+                    {
+                      headerName: 'ID',
+                      valueGetter: ({ data }) => data.bannerId ?? data.id,
+                      flex: 0,
+                      width: 90,
+                      minWidth: 80
+                    },
+                    {
+                      field: 'title',
+                      headerName: 'Title',
+                      minWidth: 180
+                    },
+                    {
+                      field: 'subtitle',
+                      headerName: 'Description',
+                      minWidth: 200
+                    },
+                    {
+                      field: 'bannerType',
+                      headerName: 'Type'
+                    },
+                    ...(form.bannerType === 'IMAGE' ? [
+                      {
+                        field: 'altText',
+                        headerName: 'Image Description'
+                      }
+                    ] : []),
+                    {
+                      field: 'active',
+                      headerName: 'Status',
+                      valueFormatter: ({ value }) =>
+                        value ? 'Enabled' : 'Inactive'
+                    },
+                    {
+                      field: 'startsAt',
+                      headerName: 'Start Date'
+                    },
+                    {
+                      field: 'endsAt',
+                      headerName: 'End Date'
+                    },
+                    {
+                      headerName: 'Action',
+                      sortable: false,
+                      filter: false,
+                      minWidth: 130,
+                      pinned: 'right',
+
+                      cellRenderer: ({ data }) => (
+                        <div className="svb-grid-actions">
+
+                          <button
+                            type="button"
+                            className="svb-icon-edit"
+                            title="Update banner"
+                            aria-label="Update banner"
+                            disabled={saving || deactivating !== null}
+                            onClick={() => editBanner(data)}
+                          >
+                            <Pencil size={18} />
+                          </button>
+
+                          <button
+                            type="button"
+                            className="svb-icon-deactivate"
+                            title="Deactivate banner"
+                            aria-label="Deactivate banner"
+                            disabled={
+                              !data.active ||
+                              saving ||
+                              deactivating !== null
+                            }
+                            onClick={() => deactivate(data.bannerId)}
+                          >
+                            <Ban size={18} />
+                          </button>
+
+                        </div>
+                      )
+                    }
+                  ]}
+                />
+              </div>
+
             </>}
           </section>
         </div>
