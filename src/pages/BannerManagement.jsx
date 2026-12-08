@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Image, Folder, FileText, Users, ChartNoAxesColumn, Settings, LogOut, Menu, X, Pencil, Ban } from 'lucide-react';
+import { LayoutDashboard, Image, Folder, FileText, Users, ChartNoAxesColumn, Settings, LogOut, Menu, X, Pencil, Ban, ChevronDown, ChevronUp } from 'lucide-react';
 import api from '../utils/axiosConfig';
 import '../css/ShreeVaniAdminDashboard.css';
 import { AgGridReact } from 'ag-grid-react';
@@ -17,7 +17,20 @@ const menuItems = [
   { label: 'Folder Management', icon: Folder, path: '/shree-vani/admin/folders' },
   { label: 'File Management', icon: FileText, path: '/shree-vani/admin/files' },
   { label: 'Reports', icon: ChartNoAxesColumn, path: '/shree-vani/admin/reports' },
-  { label: 'Settings', icon: Settings, path: '/shree-vani/admin/settings' },
+  {
+    label: 'Settings',
+    icon: Settings,
+    children: [
+      {
+        label: 'User Settings',
+        path: '/shree-vani/admin/settings/profile'
+      },
+      {
+        label: 'Change Password',
+        path: '/shree-vani/admin/settings/change-password'
+      }
+    ]
+  }
 ];
 
 const initial = {
@@ -28,6 +41,7 @@ const initial = {
 export default function BannerManagement() {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const logoutInProgress = useRef(false);
 
@@ -234,7 +248,40 @@ export default function BannerManagement() {
         </div>
       </div>
       <nav className="svd-navigation" aria-label="Admin navigation">
-        {menuItems.map(item => <button type="button" aria-current={item.label === 'Banner Management' ? 'page' : undefined} key={item.label} className={`svd-nav-item ${item.label === 'Banner Management' ? 'active' : ''}`} onClick={() => { setSidebarOpen(false); navigate(item.path); }}><item.icon size={23} fill={item.label === 'Folder Management' ? 'currentColor' : 'none'} /><span>{item.label}</span></button>)}
+        {menuItems.map(item => (
+          item.children ? (
+            <div key={item.label}>
+              <button type="button" className="svd-nav-item"
+                aria-expanded={settingsOpen} aria-controls="svb-settings-submenu"
+                onClick={() => setSettingsOpen(value => !value)}>
+                <item.icon size={23} />
+                <span>{item.label}</span>
+                <span style={{ marginLeft: 'auto' }}>
+                  {settingsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                </span>
+              </button>
+              {settingsOpen && (
+                <div id="svb-settings-submenu" style={{ paddingLeft: 24 }}>
+                  {item.children.map(child => (
+                    <button key={child.path} type="button" className="svd-nav-item"
+                      style={{ fontSize: 13 }}
+                      onClick={() => { setSidebarOpen(false); navigate(child.path); }}>
+                      <span>{child.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <button key={item.label} type="button"
+              aria-current={item.label === 'Banner Management' ? 'page' : undefined}
+              className={`svd-nav-item ${item.label === 'Banner Management' ? 'active' : ''}`}
+              onClick={() => { setSidebarOpen(false); navigate(item.path); }}>
+              <item.icon size={23} fill={item.label === 'Folder Management' ? 'currentColor' : 'none'} />
+              <span>{item.label}</span>
+            </button>
+          )
+        ))}
       </nav>
       <button type="button" className="svd-logout" onClick={logout} disabled={loggingOut} aria-busy={loggingOut}><LogOut size={23} />{loggingOut ? 'Logging out...' : 'Logout'}</button>
     </aside>
