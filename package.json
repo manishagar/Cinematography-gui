@@ -13,7 +13,7 @@
     "clean": "rmdir /s /q node_modules && del package-lock.json",
     "reinstall": "npm run clean && npm install",
     "cinematography:build": "npm run build",
-    "deploy:nginx": "npm run cinematography:build && powershell Copy-Item -Recurse -Force -Path build\\* D:\\nginx-1.31.6\\html\\",
+    "deploy:nginx": "npm run cinematography:build && powershell Copy-Item -Recurse -Force -Path build\\* D:\\nginx-1.31.10\\html\\",
     "deploy:dv": "npm run build && powershell.exe -NoProfile -ExecutionPolicy Bypass -File .devops/deploy.ps1 -Environment DEV -Build",
     "build:deploy:dv": "npm run deploy:dv"
   },

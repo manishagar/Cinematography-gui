@@ -10,6 +10,7 @@ import "../css/ShreeVaniAdminLogin.css";
 import "../css/PasswordExpiry.css";
 
 import api from "../utils/axiosConfig";
+import OtpLogin from "./OtpLogin";
 
 // Convert username/password into Base64
 const encodeBase64 = (value) => {
@@ -61,6 +62,7 @@ const ShreeVaniAdminLogin = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [passwordExpired, setPasswordExpired] = useState(false);
+  const [loginMethod, setLoginMethod] = useState("password");
 
   // Admin Login API
   const handleLogin = async (event) => {
@@ -236,6 +238,14 @@ const ShreeVaniAdminLogin = () => {
               Sign in to your Shree Vani Jagat dashboard.
             </p>
 
+            <div className="sv-otp-tabs" role="group" aria-label="Login method">
+              <button type="button" aria-pressed={loginMethod === "password"}
+                disabled={loading} onClick={() => setLoginMethod("password")}>Login with Password</button>
+              <button type="button" aria-pressed={loginMethod === "otp"}
+                disabled={loading} onClick={() => { setPassword(""); setLoginMethod("otp"); }}>Login with OTP</button>
+            </div>
+            {loginMethod === "otp" && <OtpLogin onBusyChange={setLoading} />}
+            <div hidden={loginMethod !== "password"}>
             {/* Login Form */}
             <form onSubmit={handleLogin}>
 
@@ -334,6 +344,7 @@ const ShreeVaniAdminLogin = () => {
               )}
 
             </form>
+            </div>
 
             {/* Back */}
             <Link

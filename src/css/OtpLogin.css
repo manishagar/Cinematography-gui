@@ -1,0 +1,10 @@
+.sv-otp-tabs { display: flex; gap: 6px; padding: 4px; border: 1px solid #e8ded3; border-radius: 11px; background: #fffcf8; margin-bottom: 16px; }
+.sv-otp-tabs button { flex: 1; border: 0; border-radius: 8px; padding: 10px 5px; background: transparent; color: #78350f; font-size: 13px; font-weight: 700; cursor: pointer; }
+.sv-otp-tabs button[aria-pressed="true"] { background: #a13a0d; color: white; }
+.sv-otp-tabs button:disabled, .sv-otp-actions button:disabled { opacity: .55; cursor: not-allowed; }
+.sv-otp-info { font-size: 13px; color: #79563c; margin: 4px 0; line-height: 1.5; }
+.sv-otp-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.sv-otp-actions button { border: 0; background: transparent; color: #9b3e14; font-weight: 700; cursor: pointer; padding: 6px 0; }
+
+.sv-otp-form #sv-otp-code[aria-invalid="true"] { border: 1px solid #dc2626; }
+.sv-otp-form .sv-otp-field-error { color: #b91c1c; font-size: 13px; margin: 4px 0; }
