@@ -1,3 +1,4 @@
+import TurnstileCaptcha from "../components/TurnstileCaptcha";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { sendOtp, verifyOtp, resendOtp } from "../components/otpApi";
@@ -6,6 +7,9 @@ import "../css/OtpLogin.css";
 export default function OtpLogin({ onBusyChange }) {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
+  const [captchaRequired,setCaptchaRequired]=useState(false);
+  const [captchaToken,setCaptchaToken]=useState("");
+  const [captchaReset,setCaptchaReset]=useState(0);
   const [otp, setOtp] = useState("");
   const [challenge, setChallenge] = useState(null);
   const [now, setNow] = useState(Date.now());
@@ -31,6 +35,7 @@ export default function OtpLogin({ onBusyChange }) {
       const body = err.response?.data;
       const messages = Array.isArray(body?.messages) ? body.messages.filter(m => typeof m === "string" && !/^API executed/i.test(m)) : [];
       const status = err.response?.status;
+      if(operation==="verify"&&status===428){setCaptchaRequired(true);setError("Complete CAPTCHA and try again.");return;}
       if (operation === "verify" && status === 401) {
         setOtp("");
         setOtpError("Invalid or expired OTP. Please try again.");
@@ -51,7 +56,7 @@ export default function OtpLogin({ onBusyChange }) {
       else if (status) fallback = `OTP request failed (HTTP ${status}).`;
       else if (err.message === "Invalid OTP response" || err.message === "Invalid login response") fallback = "Unexpected OTP API response. Check the proxy and response JSON.";
       setError(messages.join(" ") || fallback);
-    } finally { lock.current = false; setBusy(false); onBusyChange?.(false); }
+    } finally { if(operation==="verify"){setCaptchaToken("");setCaptchaReset(n=>n+1);} lock.current = false; setBusy(false); onBusyChange?.(false); }
   };
   const acceptChallenge = (response, operation = "send") => {
     const result = response.data;
@@ -66,8 +71,9 @@ export default function OtpLogin({ onBusyChange }) {
     event.preventDefault();
     if (!challenge) return run(async () => acceptChallenge(await sendOtp(email.trim())));
     if (!remaining || !/^\d{6}$/.test(otp)) return;
+    if(captchaRequired&&!captchaToken){setError("Complete CAPTCHA first.");return;}
     return run(async () => {
-      const { data: result } = await verifyOtp(challenge.id, otp);
+      const { data: result } = await verifyOtp(challenge.id, otp, captchaToken);
       const data = result?.data;
       if (String(result?.status).toLowerCase() !== "success" || typeof data?.token !== "string" || !data.token.trim() || !data.username) throw new Error("Invalid login response");
       sessionStorage.setItem("svAdminToken", data.token);
@@ -84,6 +90,7 @@ export default function OtpLogin({ onBusyChange }) {
       {otpError && <p id="sv-otp-error" role="alert" className="sv-otp-field-error">{otpError}</p>}
       <p className="sv-otp-info">{remaining ? `OTP expires in ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}` : "OTP expired. Request a new OTP."}</p>
     </>}
+    {challenge && captchaRequired && <TurnstileCaptcha onToken={setCaptchaToken} resetKey={captchaReset}/>}
     {message && <p role="status" className="sv-otp-info">{message}</p>}
     {error && <p role="alert" className="sv-admin-login-error">{error}</p>}
     <button type="submit" className="sv-admin-login-submit" disabled={busy || (challenge ? !remaining || otp.length !== 6 : !email.trim())}>{busy ? "Please wait..." : challenge ? "Verify OTP & Login" : "Send OTP"}</button>

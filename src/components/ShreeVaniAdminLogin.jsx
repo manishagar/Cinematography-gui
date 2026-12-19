@@ -1,3 +1,4 @@
+import TurnstileCaptcha from "../components/TurnstileCaptcha";
 
 import React, { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
@@ -8,22 +9,11 @@ import "../css/ShreeVani.css";
 import "../css/ShreeVaniAdmin.css";
 import "../css/ShreeVaniAdminLogin.css";
 import "../css/PasswordExpiry.css";
+import "../css/ForgotPassword.css";
 
 import api from "../utils/axiosConfig";
 import OtpLogin from "./OtpLogin";
-
-// Convert username/password into Base64
-const encodeBase64 = (value) => {
-  const bytes = new TextEncoder().encode(value);
-
-  let binary = "";
-
-  bytes.forEach((byte) => {
-    binary += String.fromCharCode(byte);
-  });
-
-  return btoa(binary);
-};
+import ForgotPassword from "./ForgotPassword";
 
 const getLoginErrorMessage = (responseData, fallback = "") => {
   const rawMessages = typeof responseData === "string"
@@ -62,6 +52,10 @@ const ShreeVaniAdminLogin = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [passwordExpired, setPasswordExpired] = useState(false);
+  const [expiredUsername,setExpiredUsername] = useState("");
+  const [captchaRequired,setCaptchaRequired]=useState(false);
+  const [captchaToken,setCaptchaToken]=useState("");
+  const [captchaReset,setCaptchaReset]=useState(0);
   const [loginMethod, setLoginMethod] = useState("password");
 
   // Admin Login API
@@ -75,29 +69,15 @@ const ShreeVaniAdminLogin = () => {
     const trimmedUsername = username.trim();
 
     if (!trimmedUsername || !password) {
-      setError("Please enter both username and password.");
+      setError("Please enter both email and password.");
       return;
     }
 
+    if(captchaRequired&&!captchaToken){setError("Complete CAPTCHA first.");return;}
     setLoading(true);
 
     try {
-      // Step 1: Encode credentials
-      const encodedUsername = encodeBase64(trimmedUsername);
-      const encodedPassword = encodeBase64(password);
-
-      // Step 2: Prepare URL parameters
-      const params = new URLSearchParams();
-
-      params.append("username", encodedUsername);
-      params.append("password", encodedPassword);
-
-      // Step 3: Spring Boot endpoint
-      const url =
-        `/admin/users/admin/login?${params.toString()}`;
-
-      // Step 4: Call backend API
-      const response = await api.get(url);
+      const response = await api.post("/admin/users/admin/login", {email: trimmedUsername, password, captchaToken});
 
       // Step 5: Read API response
       const result = response.data;
@@ -117,7 +97,7 @@ const ShreeVaniAdminLogin = () => {
       // Step 6: Validate API status
       if (status !== "SUCCESS") {
         throw new Error(
-          getLoginErrorMessage(result, "Invalid username or password.")
+          getLoginErrorMessage(result, "Invalid email or password.")
         );
       }
 
@@ -135,7 +115,7 @@ const ShreeVaniAdminLogin = () => {
 
       // Step 8: Save token
       sessionStorage.setItem("svAdminToken", token);
-      sessionStorage.setItem("svAdminUsername", trimmedUsername);
+      sessionStorage.setItem("svAdminUsername", result.username);
 
       // Step 9: Navigate to dashboard
       navigate("/shree-vani/admin/dashboard", {
@@ -143,6 +123,7 @@ const ShreeVaniAdminLogin = () => {
       });
 
     } catch (err) {
+      if(err.response?.status===428){setCaptchaRequired(true);setError("Complete CAPTCHA and try again.");return;}
       const responseData = err.response?.data;
 
       if (handlePasswordExpiry(responseData)) return;
@@ -152,7 +133,7 @@ const ShreeVaniAdminLogin = () => {
       );
 
       if (!errorMessage && err.response?.status === 401) {
-        errorMessage = "Invalid username or password.";
+        errorMessage = "Invalid email or password.";
       } else if (!errorMessage && err.response?.status === 403) {
         errorMessage = "Access denied.";
       } else if (!errorMessage && err.response?.status >= 500) {
@@ -167,6 +148,7 @@ const ShreeVaniAdminLogin = () => {
 
     } finally {
 
+      setCaptchaToken("");setCaptchaReset(n=>n+1);
       setLoading(false);
     }
   };
@@ -186,6 +168,7 @@ const ShreeVaniAdminLogin = () => {
       );
 
     if (expired) {
+      setExpiredUsername(responseData?.username || "");
 
       sessionStorage.removeItem("svAdminToken");
       sessionStorage.removeItem("svAdminUsername");
@@ -231,6 +214,7 @@ const ShreeVaniAdminLogin = () => {
             </div>
 
             {/* Title */}
+            {loginMethod !== "forgot" && <>
             <div className="sv-login-welcome">WELCOME BACK</div>
             <h1>Admin Login<span className="sv-login-dot">.</span></h1>
 
@@ -244,14 +228,17 @@ const ShreeVaniAdminLogin = () => {
               <button type="button" aria-pressed={loginMethod === "otp"}
                 disabled={loading} onClick={() => { setPassword(""); setLoginMethod("otp"); }}>Login with OTP</button>
             </div>
+            </>}
             {loginMethod === "otp" && <OtpLogin onBusyChange={setLoading} />}
+            {loginMethod === "forgot" && <ForgotPassword onBack={()=>setLoginMethod("password")} />}
             <div hidden={loginMethod !== "password"}>
             {/* Login Form */}
             <form onSubmit={handleLogin}>
+              {captchaRequired && <TurnstileCaptcha onToken={setCaptchaToken} resetKey={captchaReset}/>}
 
               {/* Username */}
               <label htmlFor="sv-admin-username">
-                Username
+                Registered Email
               </label>
 
               <input
@@ -262,7 +249,7 @@ const ShreeVaniAdminLogin = () => {
                 onChange={(e) =>
                   setUsername(e.target.value)
                 }
-                placeholder="Enter username"
+                placeholder="Enter registered email"
                 disabled={loading}
                 required
               />
@@ -305,6 +292,24 @@ const ShreeVaniAdminLogin = () => {
                 </button>
               </div>
 
+              <div className="sv-admin-forgot-row">
+                <button
+                  type="button"
+                  className="sv-admin-forgot-link"
+                  disabled={loading}
+                  onClick={() => {
+                    setPassword("");
+                    setShowPassword(false);
+                    setError("");
+                    setSuccessMessage("");
+                    setPasswordExpired(false);
+                    setLoginMethod("forgot");
+                  }}
+                >
+                  Forgot Password?
+                </button>
+              </div>
+
               {successMessage && <p role="status" className="sv-admin-login-success">{successMessage}</p>}
               {/* Error */}
               {error && (
@@ -334,7 +339,7 @@ const ShreeVaniAdminLogin = () => {
                     navigate("/shree-vani/admin/expired-password", {
                       replace: true,
                       state: {
-                        username: username.trim()
+                        username: expiredUsername || username.trim()
                       }
                     })
                   }

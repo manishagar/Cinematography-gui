@@ -1,3 +1,4 @@
+import ProtectedRoute from "./components/ProtectedRoute";
 import { lazy, Suspense } from "react";
 import {
   Navigate,
@@ -80,7 +81,7 @@ export default function App() {
         {/* Shree Vani Admin Dashboard */}
         <Route
           path="/shree-vani/admin/dashboard"
-          element={<ShreeVaniAdminDashboard />}
+          element={<ProtectedRoute><ShreeVaniAdminDashboard /></ProtectedRoute>}
         />
 
         {/* Banner Management */}
@@ -88,15 +89,23 @@ export default function App() {
           path="/shree-vani/admin/banner"
           element={
             <Suspense fallback={<div role="status">Loading...</div>}>
-              <BannerManagement />
+              <ProtectedRoute><BannerManagement /></ProtectedRoute>
             </Suspense>
           }
         />
 
+        {/* Session Management — reuse the dashboard shell */}
+        <Route
+          path="/shree-vani/admin/settings/session-management"
+          element={<ProtectedRoute><ShreeVaniAdminDashboard /></ProtectedRoute>}
+        />
+
+        <Route path="/shree-vani/admin/settings/security" element={<ProtectedRoute><ShreeVaniAdminDashboard /></ProtectedRoute>} />
+        <Route path="/shree-vani/admin/settings/login-history" element={<ProtectedRoute><ShreeVaniAdminDashboard /></ProtectedRoute>} />
         {/* Normal Change Password */}
         <Route
           path="/shree-vani/admin/settings/change-password"
-          element={<ChangePassword />}
+          element={<ProtectedRoute><ChangePassword /></ProtectedRoute>}
         />
 
         {/* Expired Password - NEW ROUTE */}
