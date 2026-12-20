@@ -1,0 +1,138 @@
+/* ==========================================
+   Maximum Session Replacement Checkbox
+   Password Login and OTP Login
+   ========================================== */
+
+.sv-login-redesign label.sv-replace-choice,
+label.sv-replace-choice {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: flex-start;
+
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+
+    gap: 10px;
+    margin: 12px 0 4px;
+    padding: 12px;
+
+    box-sizing: border-box;
+
+    background: #fff8ef;
+    border: 1px solid #ead8c3;
+    border-radius: 10px;
+
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: #69472e;
+
+    text-align: left;
+    cursor: pointer;
+}
+
+/* Checkbox alignment */
+
+.sv-login-redesign .sv-replace-choice input[type="checkbox"],
+.sv-replace-choice input[type="checkbox"] {
+    appearance: auto;
+    -webkit-appearance: checkbox;
+
+    display: inline-block;
+
+    width: 18px;
+    min-width: 18px;
+    max-width: 18px;
+
+    height: 18px;
+    min-height: 18px;
+    max-height: 18px;
+
+    flex: 0 0 18px;
+
+    margin: 1px 0 0;
+    padding: 0;
+
+    accent-color: #a4461b;
+    cursor: pointer;
+}
+
+/* Checkbox description */
+
+.sv-replace-choice .sv-replace-choice-text {
+    display: block;
+
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+
+    margin: 0;
+    padding: 0;
+
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
+
+    text-align: left;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+
+    color: #69472e;
+}
+
+/* Hover */
+
+.sv-replace-choice:hover {
+    background: #fff1e0;
+    border-color: #d9b58e;
+}
+
+/* Keyboard accessibility */
+
+.sv-replace-choice input[type="checkbox"]:focus-visible {
+    outline: 2px solid #a4461b;
+    outline-offset: 3px;
+}
+
+/* Disabled checkbox */
+
+.sv-replace-choice input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+/* Tablet */
+
+@media (max-width: 768px) {
+
+    .sv-login-redesign label.sv-replace-choice,
+    label.sv-replace-choice {
+        padding: 12px;
+        gap: 10px;
+    }
+
+    .sv-replace-choice .sv-replace-choice-text {
+        font-size: 13px;
+    }
+}
+
+/* Mobile */
+
+@media (max-width: 480px) {
+
+    .sv-login-redesign label.sv-replace-choice,
+    label.sv-replace-choice {
+        padding: 10px;
+        margin: 10px 0 4px;
+        gap: 8px;
+    }
+
+    .sv-replace-choice .sv-replace-choice-text {
+        font-size: 13px;
+        line-height: 1.5;
+    }
+}

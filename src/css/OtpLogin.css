@@ -8,3 +8,11 @@
 
 .sv-otp-form #sv-otp-code[aria-invalid="true"] { border: 1px solid #dc2626; }
 .sv-otp-form .sv-otp-field-error { color: #b91c1c; font-size: 13px; margin: 4px 0; }
+
+.sv-otp-form { min-width: 0; }
+.sv-otp-form input { box-sizing: border-box; max-width: 100%; }
+.sv-otp-actions { flex-wrap: wrap; }
+.sv-otp-actions button { min-height: 44px; }
+.sv-otp-info, .sv-otp-field-error, .sv-admin-login-error { overflow-wrap: anywhere; }
+.sv-otp-actions button:focus-visible { outline: 2px solid #a13a0d; outline-offset: 3px; }
+@media (max-width: 360px) { .sv-otp-actions { flex-direction: column; align-items: stretch; } }

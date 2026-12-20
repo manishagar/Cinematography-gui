@@ -358,3 +358,8 @@
 .sv-admin-change-password-btn:hover {
     background-color: #92400e;
 }
+/* Phase 4: CAPTCHA and accessible status messages */
+.sv-login-redesign .sv-login-captcha { margin: 12px 0; max-width: 100%; overflow-x: auto; }
+.sv-login-redesign .sv-admin-login-success { color: #21663b; background: #edf8ef; padding: 12px; border-radius: 8px; overflow-wrap: anywhere; }
+.sv-login-redesign .sv-admin-login-error { overflow-wrap: anywhere; }
+.sv-login-redesign button:focus-visible, .sv-login-redesign a:focus-visible { outline: 2px solid #a4461b; outline-offset: 3px; }

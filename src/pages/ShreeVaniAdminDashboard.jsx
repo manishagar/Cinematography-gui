@@ -1,36 +1,14 @@
+import AdminSidebar from "../components/AdminSidebar";
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Image, Folder, FileText, Users, ChartNoAxesColumn, Settings, LogOut, Menu, Search, ChevronLeft, ChevronRight, ChevronDown, Plus, Home, File, ArrowUp, ArrowDown, X, Upload, Trash2 } from 'lucide-react';
 import '../css/ShreeVaniAdminDashboard.css';
 import api from '../utils/axiosConfig';
+import {clearSession,sessionId} from '../utils/authStorage';
 import SessionManagement from './SessionManagement';
 import SecuritySettings from '../components/SecuritySettings';
 import LoginHistory from '../components/LoginHistory';
 
-const menuItems = [
-  { label: 'Dashboard', icon: LayoutDashboard, path: '/shree-vani/admin/dashboard' },
-  { label: 'Banner Management', icon: Image, path: '/shree-vani/admin/banner' },
-  { label: 'Folder Management', icon: Folder, path: '/shree-vani/admin/folders' },
-  { label: 'File Management', icon: FileText, path: '/shree-vani/admin/files' },
-  { label: 'Reports', icon: ChartNoAxesColumn, path: '/shree-vani/admin/reports' },
-  {
-    label: 'Settings',
-    icon: Settings,
-    children: [
-      {
-        label: 'User Settings',
-        path: '/shree-vani/admin/settings/profile'
-      },
-      {
-        label: 'Change Password',
-        path: '/shree-vani/admin/settings/change-password'
-      },
-      { label: 'Security Settings', path: '/shree-vani/admin/settings/security' },
-      { label: 'Session Management', path: '/shree-vani/admin/settings/session-management' },
-      { label: 'Login History', path: '/shree-vani/admin/settings/login-history' }
-    ]
-  }
-];
 const stats = [
   { label: 'Total Files', count: '560', change: '+12%', icon: File, color: 'blue' },
   { label: 'Total Folders', count: '42', change: '+8%', icon: Folder, color: 'green' },
@@ -98,13 +76,12 @@ export default function ShreeVaniAdminDashboard() {
   const userName = 'Admin'; // Replace with authenticated user profile from backend.
   const [loggingOut, setLoggingOut] = useState(false);
   const logoutInProgress = useRef(false);
-  const [settingsOpen, setSettingsOpen] = useState(() => pathname.startsWith("/shree-vani/admin/settings/"));
-  useEffect(() => { if (pathname.startsWith("/shree-vani/admin/settings/")) setSettingsOpen(true); }, [pathname]);
 
   const logout = async () => {
     if (logoutInProgress.current) return;
     logoutInProgress.current = true;
     setLoggingOut(true);
+    const owner = sessionId();
 
     try {
       const storedToken = sessionStorage.getItem('svAdminToken');
@@ -122,8 +99,8 @@ export default function ShreeVaniAdminDashboard() {
       // Do not retain the local session if the API is unavailable or the token expired.
       console.warn('Local logout completed, but the logout API request failed.');
     } finally {
-      sessionStorage.removeItem('svAdminToken');
-      sessionStorage.removeItem('svAdminUsername');
+      if(sessionId()!==owner)return;
+      clearSession();
       // Remove a cached default header if the shared client has one.
       if (api.defaults?.headers?.common) {
         delete api.defaults.headers.common.Authorization;
@@ -145,74 +122,7 @@ export default function ShreeVaniAdminDashboard() {
   const searchMatches = [...files.map(f => ({ label: f.name, type: 'File' })), ...folders.map(f => ({ label: f.name, type: 'Folder' }))].filter(item => item.label.toLowerCase().includes(search.toLowerCase()));
   return (
     <div className="svd-app svd-premium">
-      {sidebarOpen && <div className="svd-overlay" onClick={() => setSidebarOpen(false)} />}
-      <aside className={`svd-sidebar ${sidebarOpen ? 'svd-sidebar-open' : ''}`}>
-        <div className="svd-logo">
-          <img
-            src="/images/Logo.png"
-            alt="Shree Vani logo"
-            style={{
-              width: 48,
-              height: 48,
-              objectFit: 'contain',
-              flexShrink: 0,
-            }}
-          />
-          <div>
-            <strong>Shree Vani</strong>
-            <small>Admin Portal</small>
-          </div>
-        </div>
-        <nav className="svd-navigation" aria-label="Admin navigation">
-
-          {menuItems.map((item) => (
-            <React.Fragment key={item.label}>
-              <button
-                type="button"
-                className={`svd-nav-item ${item.path === pathname ? "active" : ""}`}
-                aria-expanded={item.children ? settingsOpen : undefined}
-                onClick={() => {
-                  if (item.children) {
-                    setSettingsOpen(prev => !prev);
-                  } else {
-                    setSidebarOpen(false);
-                    navigate(item.path);
-                  }
-                }}
-              >
-                <item.icon size={23} />
-                <span>{item.label}</span>
-                {item.children && (
-                  settingsOpen
-                    ? <ChevronDown size={18} />
-                    : <ChevronRight size={18} />
-                )}
-              </button>
-
-              {item.children && settingsOpen && (
-                <div className="svd-submenu">
-                  {item.children.map(child => (
-                    <button
-                      key={child.path}
-                      type="button"
-                      className={`svd-submenu-item ${child.path === pathname ? "active" : ""}`}
-                      aria-current={child.path === pathname ? "page" : undefined}
-                      onClick={() => {
-                        setSidebarOpen(false);
-                        navigate(child.path);
-                      }}
-                    >
-                      {child.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </React.Fragment>
-          ))}
-
-        </nav>
-        <button type="button" className="svd-logout" onClick={logout} disabled={loggingOut} aria-busy={loggingOut}><LogOut size={23} />{loggingOut ? 'Logging out...' : 'Logout'}</button>
-      </aside>
+      <AdminSidebar sidebarOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={logout} loggingOut={loggingOut} />
       <div className="svd-main-shell">
         <header className="svd-topbar">
           <button className="svd-icon-button" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle menu"><Menu size={25} /></button>

@@ -8,139 +8,71 @@ import {
 } from "lucide-react";
 
 import api from "../utils/axiosConfig";
-import { exitSession } from "../utils/authStorage";
+import { publishSession } from "../utils/sessionSync";
+import { exitSession, sessionId, username } from "../utils/authStorage";
+import ForceLogoutPanel from "../components/ForceLogoutPanel";
+import "../css/SessionEnhancements.css";
 import SessionPolicy from "../components/SessionPolicy";
 
 import "../css/SessionManagement.css";
 
 const prefix = "/admin/users/admin/sessions";
 
-const ist = value =>
-    value
-        ? new Intl.DateTimeFormat("en-IN", {
-            timeZone: "Asia/Kolkata",
-            dateStyle: "medium",
-            timeStyle: "short"
-        }).format(new Date(value))
-        : "Unavailable";
+const ist = value => typeof value === "number" && Number.isFinite(value) && Number.isFinite(new Date(value).getTime())
+    ? new Intl.DateTimeFormat("en-IN", {timeZone:"Asia/Kolkata", dateStyle:"medium", timeStyle:"short"}).format(new Date(value)) : "Unavailable";
 
 export default function SessionManagement() {
-
     const [data, setData] = useState(null);
     const [error, setError] = useState("");
+    const [actionMessage, setActionMessage] = useState("");
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [confirm, setConfirm] = useState(null);
-
     const pending = useRef(false);
-    const reading = useRef(false);
+    const reading = useRef(null);
     const mounted = useRef(false);
-
     const load = useCallback(async () => {
-
-        if (reading.current || pending.current) {
-            return;
-        }
-
-        reading.current = true;
-
+        if (!mounted.current || reading.current || pending.current) return;
+        const controller = new AbortController();
+        reading.current = controller;
+        setLoading(true);
         try {
-
-            const r = await api.get(
-                prefix + "/active",
-                { timeout: 10000 }
-            );
-
-            if (mounted.current) {
-                setData(r.data);
-                setError("");
-            }
-
+            const r = await api.get(prefix + "/active", {timeout:10000, signal:controller.signal});
+            if (!Array.isArray(r.data?.sessions) || !Number.isInteger(r.data.maxActiveSessions)) throw new Error("Invalid response");
+            if (mounted.current && !controller.signal.aborted) {setData(r.data);setError("");}
         } catch (e) {
-
-            if (mounted.current) {
-                setData(null);
-                setError(
-                    "Unable to verify active sessions. Please retry."
-                );
-            }
-
+            if (mounted.current && !controller.signal.aborted) {setData(null);setError("Unable to verify active sessions. Please retry.");}
         } finally {
-
-            reading.current = false;
-
-            if (mounted.current) {
-                setLoading(false);
-            }
+            if (reading.current === controller) {reading.current = null;if(mounted.current)setLoading(false);}
         }
-
     }, []);
-
     useEffect(() => {
-
-        mounted.current = true;
-
-        load();
-
+        mounted.current = true; load();
         const timer = setInterval(load, 30000);
-
-        return () => {
-            mounted.current = false;
-            clearInterval(timer);
-        };
-
+        window.addEventListener("online", load);
+        return () => {mounted.current=false;clearInterval(timer);window.removeEventListener("online",load);reading.current?.abort();reading.current=null;};
     }, [load]);
-
     async function logout() {
-
-        if (pending.current || !confirm) {
-            return;
-        }
-
-        pending.current = true;
-
-        setBusy(true);
-        setError("");
-
+        if (pending.current || !confirm || !data) return;
+        pending.current=true;setBusy(true);setActionMessage("");
+        reading.current?.abort();reading.current=null;setLoading(false);
+        const target=confirm;
+        const sid=sessionId(), name=username();
+        let leaving=false;
         try {
-
-            await api.post(
-                confirm === "all"
-                    ? prefix + "/logout-all"
-                    : prefix + "/" +
-                      encodeURIComponent(confirm.sessionId) +
-                      "/logout",
-                null,
-                { timeout: 10000 }
-            );
-
-            if (confirm === "all") {
-                exitSession();
-                return;
-            }
-
-            setConfirm(null);
-
-        } catch (e) {
-
-            setError(
-                e.response?.status === 404
-                    ? "This session is no longer active."
-                    : "Logout could not be confirmed. Please retry."
-            );
-
-            setConfirm(null);
-
+            const response=await api.post(target === "all" ? prefix+"/logout-all" : prefix+"/"+encodeURIComponent(target.sessionId)+"/logout",null,{timeout:10000});
+            if(response.status!==204) throw new Error("Unexpected logout response");
+            if(target === "all") {publishSession("user-verify",sid,name);leaving=true;if(sessionId()===sid)exitSession();return;}
+            publishSession("ended",target.sessionId);
+            if(mounted.current){setData(old=>old?{...old,sessions:old.sessions.filter(s=>s.sessionId!==target.sessionId)}:null);setActionMessage("Device signed out successfully.");}
+        } catch(e) {
+            if(mounted.current)setActionMessage(e.response?.status===404?"This session is no longer active.":"Logout could not be confirmed. Refresh the list before retrying.");
         } finally {
-
-            pending.current = false;
-            setBusy(false);
-
-            await load();
+            pending.current=false;
+            if(mounted.current&&!leaving){setBusy(false);setConfirm(null);await load();}
         }
     }
-
-    const sessions = data?.sessions ?? [];
+    const sessions=data?.sessions ?? [];
 
     return (
 
@@ -211,7 +143,7 @@ export default function SessionManagement() {
                     <button
                         className="svsm-outline"
                         onClick={load}
-                        disabled={busy}
+                        disabled={busy || loading}
                     >
                         <RefreshCw size={16} />
                         Refresh
@@ -242,7 +174,7 @@ export default function SessionManagement() {
 
                                 <div className="svsm-icon">
 
-                                    {/Android|iOS/.test(s.operatingSystem)
+                                    {/Android|iOS|iPadOS/i.test(s.operatingSystem || "")
                                         ? <Smartphone />
                                         : <Monitor />
                                     }
@@ -288,9 +220,11 @@ export default function SessionManagement() {
 
                             <div>
                                 <dt>Login method</dt>
-                                <dd>{s.loginMethod}</dd>
+                                <dd>{s.loginMethod === "EMAIL_OTP" ? "Email OTP" : s.loginMethod === "PASSWORD" ? "Password" : s.loginMethod || "Unavailable"}</dd>
                             </div>
 
+                            <div><dt>Idle expiry (IST)</dt><dd>{ist(s.idleExpiresAt)}</dd></div>
+                            <div><dt>Maximum expiry (IST)</dt><dd>{ist(s.expiresAt)}</dd></div>
                         </dl>
 
                         {!s.current && (
@@ -299,7 +233,7 @@ export default function SessionManagement() {
 
                                 <button
                                     className="svsm-outline svsm-red"
-                                    disabled={busy}
+                                    disabled={busy || loading}
                                     onClick={() => setConfirm(s)}
                                 >
                                     <LogOut size={16} />
@@ -329,7 +263,7 @@ export default function SessionManagement() {
 
                 <button
                     className="svsm-danger"
-                    disabled={busy || !data || !sessions.length}
+                    disabled={busy || loading || !data || !sessions.length}
                     onClick={() => setConfirm("all")}
                 >
                     Logout All Devices
@@ -341,6 +275,7 @@ export default function SessionManagement() {
 
             <SessionPolicy />
 
+            {actionMessage && <p role="status" className="svsm-action-message">{actionMessage}</p>}
             {/* Error Message */}
 
             {error && (
@@ -419,6 +354,7 @@ export default function SessionManagement() {
 
             )}
 
+        <ForceLogoutPanel />
         </section>
 
     );

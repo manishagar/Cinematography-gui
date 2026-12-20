@@ -1,0 +1,12 @@
+/* Shared admin navigation, isolated from page-specific styles. */
+.sva-sidebar,.sva-sidebar *{box-sizing:border-box}
+.sva-sidebar{width:264px;flex:0 0 264px;height:100dvh;position:sticky;top:0;display:flex;flex-direction:column;padding:27px 17px;background:linear-gradient(165deg,#241c33,#34233c 65%,#422b39);color:#fef6ec;z-index:30;font-family:Inter,system-ui,sans-serif}
+.sva-brand{display:flex;align-items:center;gap:13px;padding:9px 9px 28px;border-bottom:1px solid #ffffff24;margin-bottom:25px}
+.sva-brand img{width:48px;height:48px;object-fit:contain;flex-shrink:0;background:#fff9ef;border-radius:15px;padding:4px}
+.sva-brand strong{display:block;font:700 21px Georgia,serif}.sva-brand small{display:block;color:#e7bda7;font-size:11px;letter-spacing:2px;text-transform:uppercase;margin-top:4px}
+.sva-nav{display:flex;flex-direction:column;gap:7px;flex:1;min-height:0;overflow-y:auto}
+.sva-sidebar .sva-item,.sva-sidebar .sva-subitem{border:0;background:transparent;color:#ded6e1;display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 15px;border-radius:13px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;flex-shrink:0}
+.sva-item svg{flex-shrink:0}.sva-item span{flex:1;min-width:0}.sva-submenu{display:flex;flex-direction:column;gap:4px;padding-left:30px}.sva-sidebar .sva-subitem{padding:11px 14px;border-radius:8px;font-weight:500}
+.sva-sidebar button:hover:not(:disabled){background:#ffffff15;color:white}.sva-sidebar button.sva-active,.sva-sidebar button.sva-active:hover{background:linear-gradient(100deg,#f28c4b,#db5a36);color:white;font-weight:700}.sva-sidebar button:disabled{opacity:.55;cursor:not-allowed}.sva-sidebar button:focus-visible{outline:2px solid #f3bb68;outline-offset:-2px}
+.sva-sidebar .sva-logout{margin-top:12px;border-top:1px solid #ffffff24;border-radius:0;padding-top:23px}.sva-overlay,.sva-close,.sva-mobile-toggle{display:none}
+@media(max-width:850px){.sva-sidebar{position:fixed;left:0;top:0;width:min(264px,90vw);transform:translateX(-110%);visibility:hidden;transition:transform .25s;z-index:1001}.sva-sidebar.sva-open{transform:translateX(0);visibility:visible}.sva-overlay{display:block;position:fixed;inset:0;background:#17102280;border:0;z-index:1000}.sva-close,.sva-mobile-toggle{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:8px;padding:8px;cursor:pointer}.sva-close{background:transparent;color:white;margin-left:auto}.sva-mobile-toggle{background:#fff4ec;color:#b8522c;margin:12px}}
