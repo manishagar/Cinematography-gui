@@ -1,3 +1,4 @@
+import MfaCode from "./MfaCode";
 import TurnstileCaptcha from "../components/TurnstileCaptcha";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -12,6 +13,7 @@ export default function OtpLogin({ onBusyChange }) {
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
   const [otp, setOtp] = useState("");
+  const [mfa, setMfa] = useState(false);
   const [challenge, setChallenge] = useState(null);
   const [now, setNow] = useState(Date.now());
   const [replaceOldest, setReplaceOldest] = useState(false);
@@ -38,14 +40,14 @@ export default function OtpLogin({ onBusyChange }) {
       const messages = Array.isArray(body?.messages) ? body.messages.filter(m => typeof m === "string" && !/^API executed/i.test(m)) : [];
       const status = err.response?.status;
       if (operation === "verify" && status === 409) {
-        setChallenge(null); setOtp(""); setCaptchaRequired(false);
+        setMfa(false); setChallenge(null); setOtp(""); setCaptchaRequired(false);
         setError("Maximum active sessions reached. Sign out from another device, then request a new OTP after the resend cooldown.");
         return;
       }
       if (operation === "verify" && status === 428) { setCaptchaRequired(true); setError("Complete CAPTCHA and try again."); return; }
       if (operation === "verify" && status === 401) {
         setOtp("");
-        setOtpError("Invalid or expired OTP, or attempt limit reached. Retry only if your OTP is still valid; otherwise request a new OTP.");
+        setOtpError(mfa ? "Invalid or expired authenticator challenge. Restart login if expired." : "Invalid or expired OTP, or attempt limit reached. Retry only if your OTP is still valid; otherwise request a new OTP.");
         return;
       }
       if (operation === "resend" && (status === 400 || status === 401 || status === 429)) {
@@ -77,7 +79,9 @@ export default function OtpLogin({ onBusyChange }) {
       !Number.isSafeInteger(resend) || resend < 0) throw new Error("Invalid OTP response");
     const time = Date.now();
     setNow(time);
-    setChallenge({ id: data.challengeId, expires: time + expires * 1000, resend: time + resend * 1000 });
+    const length = Number(data.otpLength ?? 6);
+    if (![6,7,8].includes(length)) throw new Error("Invalid OTP length");
+    setChallenge({ length, id: data.challengeId, expires: time + expires * 1000, resend: time + resend * 1000 });
     setCaptchaToken(""); setCaptchaReset(n => n + 1);
     setOtp(""); setMessage(operation === "resend" ? "New OTP requested. Please check your email." : "If your account is eligible, an OTP will be sent to your email.");
   };
@@ -90,25 +94,34 @@ export default function OtpLogin({ onBusyChange }) {
       }
       return run(async () => acceptChallenge(await sendOtp(identifier)));
     }
-    if (Date.now() >= challenge.expires || !/^\d{6}$/.test(otp)) return;
+    if (Date.now() >= challenge.expires || (mfa ? !/^(?:\d{6}|[0-9a-fA-F]{32})$/.test(otp) : (!/^\d+$/.test(otp) || otp.length !== challenge.length))) return;
     if (captchaRequired && !captchaToken) { setError("Complete CAPTCHA first."); return; }
     return run(async () => {
       const { data: result } = await verifyOtp(challenge.id, otp, captchaToken, replaceOldest);
       const data = result?.data;
+      if (data?.mfaChallengeId && !mfa && /^[A-Za-z0-9_-]{43}$/.test(data.mfaChallengeId) && Number.isSafeInteger(data.mfaExpiresInSeconds) && data.mfaExpiresInSeconds > 0 && !data.token) {
+        const time = Date.now(); setNow(time); setMfa(true); setOtp(""); setCaptchaRequired(false);
+        setChallenge({id:data.mfaChallengeId,length:6,expires:time+data.mfaExpiresInSeconds*1000,resend:0});
+        setMessage("Email OTP verified. Enter your authenticator code."); return;
+      }
       if (String(result?.status).toLowerCase() !== "success" || typeof data?.token !== "string" || !data.token.trim() || typeof data.username !== "string" || !data.username.trim() || (import.meta.env.VITE_SESSION_ENABLED === "true" && !sessionId(data.token))) throw new Error("Invalid login response");
       saveSession(data.token, data.username, import.meta.env.VITE_SESSION_ENABLED === "true");
       navigate("/shree-vani/admin/dashboard", { replace: true });
     }, "verify");
   };
   return <form className="sv-otp-form" onSubmit={submit}>
+    {!mfa && <>
     <label htmlFor="sv-otp-email">Registered Email</label>
     <input id="sv-otp-email" type="email" autoComplete="email" required maxLength={254} value={email} disabled={busy || !!challenge} onChange={e => setEmail(e.target.value)} placeholder="Enter registered email" />
     {challenge && <>
-      <label htmlFor="sv-otp-code">Enter six-digit OTP</label>
-      <input id="sv-otp-code" ref={otpInput} aria-invalid={!!otpError} aria-describedby={otpError ? "sv-otp-error" : undefined} type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required disabled={busy || !remaining} value={otp} onChange={e => { setOtp(e.target.value.replace(/\D/g, "").slice(0, 6)); setOtpError(""); }} placeholder="Enter OTP" />
+      <label htmlFor="sv-otp-code">{mfa ? "Enter authenticator code" : "Enter email OTP"}</label>
+      <input id="sv-otp-code" ref={otpInput} aria-invalid={!!otpError} aria-describedby={otpError ? "sv-otp-error" : undefined} type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={challenge.length} pattern={`[0-9]{${challenge.length}}`} required disabled={busy || !remaining} value={otp} onChange={e => { setOtp(e.target.value.replace(/\D/g, "").slice(0, challenge.length)); setOtpError(""); }} placeholder="Enter OTP" />
       {otpError && <p id="sv-otp-error" role="alert" className="sv-otp-field-error">{otpError}</p>}
       <p className="sv-otp-info">{remaining ? `OTP expires in ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}` : "OTP expired. Request a new OTP."}</p>
     </>}
+    </>}
+    {mfa && <MfaCode method="otp" code={otp} onChange={setOtp} busy={busy} remaining={remaining}/>}
+    {mfa && otpError && <p role="alert" className="sv-otp-field-error">{otpError}</p>}
     {challenge && captchaRequired && <TurnstileCaptcha onToken={setCaptchaToken} resetKey={captchaReset} />}
     {message && <p role="status" className="sv-otp-info">{message}</p>}
     {error && <p role="alert" className="sv-admin-login-error">{error}</p>}
@@ -129,10 +142,10 @@ export default function OtpLogin({ onBusyChange }) {
         </span>
       </label>
     )}
-    <button type="submit" className="sv-admin-login-submit" disabled={busy || (challenge ? !remaining || otp.length !== 6 || (captchaRequired && !captchaToken) : !email.trim())}>{busy ? "Please wait..." : challenge ? "Verify OTP & Login" : "Send OTP"}</button>
+    <button type="submit" className="sv-admin-login-submit" disabled={busy || (challenge ? !remaining || (mfa ? !/^(?:[0-9]{6}|[0-9a-fA-F]{32})$/.test(otp) : otp.length !== challenge.length) || (captchaRequired && !captchaToken) : !email.trim())}>{busy ? "Please wait..." : challenge ? (mfa ? "Verify & Login" : "Verify OTP & Login") : "Send OTP"}</button>
     {challenge && <div className="sv-otp-actions">
-      <button type="button" disabled={busy || cooldown > 0} onClick={() => { if (Date.now() >= challenge.resend) run(async () => acceptChallenge(await resendOtp(challenge.id), "resend"), "resend"); }}>{cooldown ? `Resend OTP (${cooldown}s)` : "Resend OTP"}</button>
-      <button type="button" disabled={busy} onClick={() => { setChallenge(null); setOtp(""); setOtpError(""); setError(""); setMessage(""); setCaptchaRequired(false); setCaptchaToken(""); setCaptchaReset(n => n + 1); }}>Change Email</button>
+      {!mfa && <button type="button" disabled={busy || cooldown > 0} onClick={() => { if (Date.now() >= challenge.resend) run(async () => acceptChallenge(await resendOtp(challenge.id), "resend"), "resend"); }}>{cooldown ? `Resend OTP (${cooldown}s)` : "Resend OTP"}</button>}
+      <button type="button" disabled={busy} onClick={() => { setMfa(false); setChallenge(null); setOtp(""); setOtpError(""); setError(""); setMessage(""); setCaptchaRequired(false); setCaptchaToken(""); setCaptchaReset(n => n + 1); }}>{mfa ? "Back to login" : "Change Email"}</button>
     </div>}
   </form>;
 }

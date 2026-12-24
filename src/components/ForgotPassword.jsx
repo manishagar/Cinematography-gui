@@ -14,6 +14,7 @@ const messageOf = data => Array.isArray(data?.messages) ? data.messages.filter(m
 export default function ForgotPassword({ onBack }) {
   const [step, setStep] = useState(0);
   const [email, setEmail] = useState("");
+  const [otpLength,setOtpLength]=useState(6);
   const [otp, setOtp] = useState("");
   const [id, setId] = useState("");
   const [token, setToken] = useState("");
@@ -53,12 +54,13 @@ export default function ForgotPassword({ onBack }) {
       const now = Date.now(); setClock(now);
       if (action === "send" || action === "resend") {
         if (!UUID.test(data.challengeId || "")) throw new Error("Invalid challenge response");
-        setId(data.challengeId); setOtp(""); setToken(""); setExpiry(started + OTP_MS);
-        setResendAt(now + RESEND_MS); setStep(1);
+        if(![6,7,8].includes(data.otpLength)) throw new Error("Invalid OTP policy");
+        setOtpLength(data.otpLength); setId(data.challengeId); setOtp(""); setToken(""); setExpiry(started + data.expiresInSeconds * 1000);
+        setResendAt(now + data.resendAfterSeconds * 1000); setStep(1);
         setNotice("If eligible, a verification code will be sent to your registered email. Use the latest code.");
       } else if (action === "verify") {
         if (data.challengeId !== id || !/^[A-Za-z0-9_-]{43}$/.test(data.resetToken || "")) throw new Error("Invalid reset response");
-        setToken(data.resetToken); setOtp(""); setExpiry(started + RESET_MS); setStep(2);
+        setToken(data.resetToken); setOtp(""); setExpiry(started + data.expiresInSeconds * 1000); setStep(2);
       } else {
         setId(""); setToken(""); setPassword(""); setConfirm(""); setShow(false); setExpiry(0); setStep(3);
       }
@@ -89,7 +91,7 @@ export default function ForgotPassword({ onBack }) {
       setEmail(value); request("send", { email: value });
     } else if (step === 1) {
       if (Date.now() >= expiry) return fail("Code expired. Request a new OTP.", "otp");
-      if (!/^[0-9]{6}$/.test(otp)) return fail("Enter a six-digit OTP.", "otp");
+      if (!/^\d+$/.test(otp) || otp.length !== otpLength) return fail(`Enter a ${otpLength}-digit OTP.`, "otp");
       request("verify", { challengeId: id, otp });
     } else if (step === 2) {
       if (!token || Date.now() >= expiry) return fail("Recovery authorization expired. Start again.");
@@ -102,13 +104,13 @@ export default function ForgotPassword({ onBack }) {
   return <section className="sv-recovery" aria-busy={busy}>
     <div className="sv-login-welcome">SECURE ACCOUNT RECOVERY</div>
     <h1>{["Forgot Password?", "Verify your email", "Create new password", "Password updated"][step]}</h1>
-    <p className="sv-recovery-intro">{["Enter your registered email to receive a verification code.", "Enter the six-digit code sent to your registered email.", "Choose a strong new password for your account.", "Your account is ready to use again."][step]}</p>
+    <p className="sv-recovery-intro">{["Enter your registered email to receive a verification code.", "Enter the verification code sent to your registered email.", "Choose a strong new password for your account.", "Your account is ready to use again."][step]}</p>
     <ol className="sv-recovery-steps" aria-label="Recovery progress">{["Email", "Verify OTP", "Password", "Done"].map((name, i) => <li key={name} className={i <= step ? "is-active" : ""} aria-current={i === step ? "step" : undefined}><span>{i < step ? "✓" : i + 1}</span>{name}</li>)}</ol>
     {notice && <p className="sv-recovery-notice" role="status">{notice}</p>}
     {error && !field && <p className="sv-recovery-error" role="alert">{error}</p>}
     {step < 3 ? <form onSubmit={submit} noValidate>
       {step === 0 && <label>Registered email<input type="email" required maxLength={254} autoComplete="email" placeholder="Enter registered email" disabled={busy} value={email} aria-invalid={field === "email"} onChange={e => { setEmail(e.target.value); setError(""); setField(""); }} />{fieldError("email")}</label>}
-      {step === 1 && <><p className="sv-recovery-address">{email}</p><label>Six-digit code<input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="Enter six-digit OTP" disabled={busy || seconds === 0} value={otp} aria-invalid={field === "otp"} onChange={e => { setOtp(e.target.value.replace(/\D/g, "").slice(0, 6)); setError(""); setField(""); }} />{fieldError("otp")}</label><p className="sv-recovery-timer">{seconds ? `Code expires in ${format(seconds)}` : "Code expired. Request a new OTP."}</p><button type="button" disabled={busy || resendSeconds > 0} onClick={() => { if (Date.now() >= resendAt) request("resend", { email }); }}>{resendSeconds ? `Resend in ${resendSeconds}s` : "Resend OTP"}</button></>}
+      {step === 1 && <><p className="sv-recovery-address">{email}</p><label>Verification code<input required inputMode="numeric" autoComplete="one-time-code" maxLength={otpLength} placeholder={`Enter ${otpLength}-digit OTP`} disabled={busy || seconds === 0} value={otp} aria-invalid={field === "otp"} onChange={e => { setOtp(e.target.value.replace(/\D/g, "").slice(0, otpLength)); setError(""); setField(""); }} />{fieldError("otp")}</label><p className="sv-recovery-timer">{seconds ? `Code expires in ${format(seconds)}` : "Code expired. Request a new OTP."}</p><button type="button" disabled={busy || resendSeconds > 0} onClick={() => { if (Date.now() >= resendAt) request("resend", { email }); }}>{resendSeconds ? `Resend in ${resendSeconds}s` : "Resend OTP"}</button></>}
       {step === 2 && <><p className="sv-recovery-timer">{seconds ? `Reset authorization expires in ${format(seconds)}` : "Reset authorization expired. Start again."}</p><label>New password<input required type={show ? "text" : "password"} autoComplete="new-password" minLength={15} maxLength={128} disabled={busy || !seconds} value={password} aria-invalid={field === "password"} onChange={e => { setPassword(e.target.value); setError(""); setField(""); }} />{fieldError("password")}</label><label>Confirm password<input required type={show ? "text" : "password"} autoComplete="new-password" minLength={15} maxLength={128} disabled={busy || !seconds} value={confirm} aria-invalid={field === "confirm"} onChange={e => { setConfirm(e.target.value); setError(""); setField(""); }} />{fieldError("confirm")}</label><label><input type="checkbox" checked={show} disabled={busy} onChange={e => setShow(e.target.checked)} /> Show passwords</label><p>15–128 characters. Do not reuse your current or previous five passwords.</p></>}
       <button className="sv-recovery-primary" type="submit" disabled={busy || (step === 0 && resendSeconds > 0) || (step > 0 && !seconds)}>{busy ? "Please wait…" : step === 0 && resendSeconds ? `Send OTP in ${resendSeconds}s` : ["Send OTP", "Verify OTP", "Reset Password"][step]}</button>
     </form> : <p className="sv-recovery-notice" role="status">Your password has been updated. Existing sessions have been revoked. Sign in again with your new password.</p>}

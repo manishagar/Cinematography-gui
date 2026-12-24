@@ -1,7 +1,10 @@
+import MfaSetup from "./MfaSetup";
 import { useCallback, useEffect, useState } from "react";
 import api from "../utils/axiosConfig";
 import "../css/AccountSecurity.css";
 import EmailSecurity from "../components/EmailSecurity";
+
+import TrustedDeviceManagement from "../components/security/TrustedDeviceManagement";
 
 const url = "/admin/users/admin/security/settings";
 
@@ -209,6 +212,8 @@ export default function SecuritySettings() {
 
       )}
 
+      {data && <MfaSetup />}
+      {data && <TrustedDeviceManagement api={api} readOnly />}
     </section>
 
   );

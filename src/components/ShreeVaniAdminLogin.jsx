@@ -1,3 +1,4 @@
+import MfaCode from "./MfaCode";
 import TurnstileCaptcha from "../components/TurnstileCaptcha";
 
 import "../css/SessionEnhancements.css";
@@ -70,6 +71,8 @@ const ShreeVaniAdminLogin = () => {
   const [loginMethod, setLoginMethod] = useState("password");
 
   const loginLock = useRef(false);
+  const [challenge,setChallenge]=useState(null);
+  const [mfaCode,setMfaCode]=useState("");
 
   const switchMethod = (method) => {
     if (loading || loginLock.current) return;
@@ -81,6 +84,7 @@ const ShreeVaniAdminLogin = () => {
     setExpiredUsername("");
     setCaptchaToken("");
     setCaptchaReset(n => n + 1);
+    setChallenge(null); setMfaCode("");
     setLoginMethod(method);
   };
 
@@ -125,8 +129,9 @@ const ShreeVaniAdminLogin = () => {
     setLoading(true);
     try {
       const { data: result } = await api.post("/admin/users/admin/login", {
-        email, password, captchaToken: captchaToken || null,
+        email, password, captchaToken: captchaToken || null, challengeId: challenge?.challengeId || null, code: challenge ? mfaCode : null,
       }, { timeout: 60000, withCredentials: true, params: replaceOldest ? { replaceOldest: true } : {} });
+      if(result?.status === "MFA_REQUIRED" && result.challengeId){setChallenge(result);setMfaCode("");return;}
       if (!result || String(result.status).toUpperCase() !== "SUCCESS" ||
         typeof result.data !== "string" || !result.data.trim() ||
         typeof result.username !== "string" || !result.username.trim() ||
@@ -141,10 +146,11 @@ const ShreeVaniAdminLogin = () => {
         setError("Unable to save your session. Enable browser storage and try again.");
         return;
       }
-      setPassword("");
+      setPassword(""); setChallenge(null); setMfaCode("");
       navigate("/shree-vani/admin/dashboard", { replace: true });
     } catch (err) {
-      if (err.response?.status === 428) {
+      if(challenge && err.response?.status!==428){setChallenge(null);setMfaCode("");setPassword("");setError(getLoginErrorMessage(err.response?.data,"MFA verification failed. Start login again."));}
+      else if (err.response?.status === 428) {
         setCaptchaRequired(true);
         setError("Complete CAPTCHA and try again.");
       } else if (!handlePasswordExpiry(err.response?.data, err.response?.status)) {
@@ -213,6 +219,8 @@ const ShreeVaniAdminLogin = () => {
               <form onSubmit={handleLogin} aria-busy={loading}>
 
 
+                {challenge && <><MfaCode method="password" code={mfaCode} onChange={setMfaCode} busy={loading}/><button type="button" disabled={loading} onClick={()=>{setChallenge(null);setMfaCode("");setPassword("");setError("");}}>Back to login</button></>}
+                {!challenge && <>
                 {/* Username */}
                 <label htmlFor="sv-admin-username">
                   Registered Email
@@ -281,6 +289,7 @@ const ShreeVaniAdminLogin = () => {
                   </button>
                 </div>
 
+                </>}
                 {successMessage && <p role="status" className="sv-admin-login-success">{successMessage}</p>}
                 {/* Error */}
                 {error && (
@@ -314,11 +323,11 @@ const ShreeVaniAdminLogin = () => {
                 <button
                   className="sv-admin-login-submit"
                   type="submit"
-                  disabled={loading || (captchaRequired && !captchaToken)}
+                  disabled={loading || (challenge && !/^(?:\d{6}|[0-9a-fA-F]{32})$/.test(mfaCode)) || (captchaRequired && !captchaToken)}
                 >
                   {loading
                     ? "Signing in..."
-                    : "Sign In"}
+                    : challenge ? "Verify & Sign In" : "Sign In"}
                 </button>
                 {passwordExpired && (
                   <button

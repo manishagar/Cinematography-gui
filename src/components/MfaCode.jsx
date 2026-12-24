@@ -1,7 +1,15 @@
-import {useState} from 'react';
-import './css/MfaCode.css';
-// Presentation component only; parent must provide verified server challenge handler.
-export default function MfaCode({onVerify,onCancel,busy=false,error=''}){
- const [code,setCode]=useState(''),[recovery,setRecovery]=useState(false);
- return <form className="sv-mfa-code" onSubmit={e=>{e.preventDefault();onVerify(code,recovery);}}><h2>Two-Factor Authentication</h2><p>{recovery?'Enter one unused recovery code.':'Enter the code from your authenticator app.'}</p><label htmlFor="sv-mfa-code">{recovery?'Recovery code':'Verification code'}</label><input id="sv-mfa-code" autoComplete="one-time-code" inputMode={recovery?'text':'numeric'} value={code} maxLength={recovery?64:6} onChange={e=>setCode(recovery?e.target.value:e.target.value.replace(/\D/g,''))} required disabled={busy}/>{error&&<p role="alert">{error}</p>}<button disabled={busy||(!recovery&&!/^\d{6}$/.test(code))||!code}>Verify</button><button type="button" disabled={busy} onClick={()=>{setRecovery(!recovery);setCode('')}}>{recovery?'Use authenticator':'Use recovery code'}</button><button type="button" disabled={busy} onClick={onCancel}>Cancel</button></form>;
+import { useState } from "react";
+import "../css/MfaCode.css";
+export default function MfaCode({method,code,onChange,busy,remaining}) {
+ const [recovery,setRecovery]=useState(false);
+ return <section className="sv-mfa-stage" aria-label="Two-factor verification">
+ <div className="sv-mfa-symbol" aria-hidden="true">✓</div>
+ <h2>Two-Factor Authentication</h2>
+ <p className="sv-mfa-confirm">{method === "otp" ? "Email OTP verified" : "Password verified"}</p>
+ <p>{recovery ? "Enter an unused recovery code." : "Enter the six-digit code from your authenticator application."}</p>
+ <label htmlFor="sv-mfa-verification">{recovery ? "Recovery code" : "Authenticator code"}</label>
+ <input id="sv-mfa-verification" inputMode={recovery ? "text" : "numeric"} autoComplete="off" pattern={recovery ? "[0-9a-fA-F]{32}" : "[0-9]{6}"} maxLength={recovery ? 32 : 6} required value={code} disabled={busy || remaining === 0} onChange={e=>onChange(recovery ? e.target.value.replace(/[^0-9a-fA-F]/g, "").slice(0,32) : e.target.value.replace(/\D/g, "").slice(0,6))}/>
+ <button type="button" disabled={busy} onClick={()=>{setRecovery(v=>!v);onChange("");}}>{recovery ? "Use authenticator code" : "Use a recovery code"}</button>
+ {remaining != null && <p role="status">{remaining > 0 ? `Challenge expires in ${Math.floor(remaining/60)}:${String(remaining%60).padStart(2,"0")}` : "Challenge expired. Return to login."}</p>}
+ </section>;
 }

@@ -1,3 +1,4 @@
+import api from "../utils/axiosConfig";
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { LayoutDashboard, Image, Folder, FileText, ChartNoAxesColumn, Settings, ChevronDown, ChevronRight, LogOut, X } from "lucide-react";
@@ -8,6 +9,8 @@ const settings = [["User Settings","/settings/profile",false],["Change Password"
 export default function AdminSidebar({sidebarOpen=false,onClose,onLogout,loggingOut=false,disabled=false}) {
  const {pathname}=useLocation(); const navigate=useNavigate();
  const [open,setOpen]=useState(true);
+ const [canManage,setCanManage]=useState(false);
+ useEffect(()=>{let live=true;api.get("/admin/users/admin/authentication/settings").then(()=>{if(live)setCanManage(true);}).catch(()=>{if(live)setCanManage(false);});return()=>{live=false;};},[]);
  useEffect(()=>{if(pathname.startsWith(base+"/settings/"))setOpen(true);},[pathname]);
  useEffect(()=>{if(!sidebarOpen)return; const close=e=>{if(e.key==="Escape")onClose?.();}; window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close);},[sidebarOpen,onClose]);
  const go=path=>{if(disabled||loggingOut)return;onClose?.();navigate(base+path);};
@@ -18,6 +21,6 @@ export default function AdminSidebar({sidebarOpen=false,onClose,onLogout,logging
  <nav className="sva-nav" aria-label="Admin navigation">
  {main.map(([label,path,Icon,available])=><button key={path} type="button" className={`sva-item ${selected(path)?"sva-active":""}`} aria-current={selected(path)?"page":undefined} disabled={!available||disabled||loggingOut} title={!available?"Not yet available":undefined} onClick={()=>go(path)}><Icon size={23}/><span>{label}</span></button>)}
  <button type="button" className="sva-item" aria-expanded={open} aria-controls="sva-settings" onClick={()=>setOpen(v=>!v)}><Settings size={23}/><span>Settings</span>{open?<ChevronDown size={18}/>:<ChevronRight size={18}/>}</button>
- {open&&<div className="sva-submenu" id="sva-settings">{settings.map(([label,path,available])=><button key={path} type="button" className={`sva-subitem ${selected(path)?"sva-active":""}`} aria-current={selected(path)?"page":undefined} disabled={!available||disabled||loggingOut} title={!available?"Not yet available":undefined} onClick={()=>go(path)}>{label}</button>)}</div>}
+ {open&&<div className="sva-submenu" id="sva-settings">{(canManage?[...settings,["Security Center","/settings/security-center",true]]:settings).map(([label,path,available])=><button key={path} type="button" className={`sva-subitem ${selected(path)?"sva-active":""}`} aria-current={selected(path)?"page":undefined} disabled={!available||disabled||loggingOut} title={!available?"Not yet available":undefined} onClick={()=>go(path)}>{label}</button>)}</div>}
  </nav><button type="button" className="sva-item sva-logout" onClick={onLogout} disabled={disabled||loggingOut}><LogOut size={23}/><span>{loggingOut?"Logging out...":"Logout"}</span></button></aside></>;
 }
