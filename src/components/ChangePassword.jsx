@@ -1,3 +1,4 @@
+import AdminSidebar from "../components/AdminSidebar";
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
@@ -12,17 +13,12 @@ import {
   ChevronRight, ChevronDown, LayoutDashboard, Image, Folder, FileText, Users, ChartNoAxesColumn, Settings, LogOut, Menu
 } from "lucide-react";
 import api from "../utils/axiosConfig";
+import { publishSession } from "../utils/sessionSync";
+import { clearSession, sessionId, username } from "../utils/authStorage";
 import "../css/ChangePassword.css";
 import "../css/PasswordExpiry.css";
 import "../css/ChangePasswordSidebar.css";
 
-const navigation = [
-  { label: "Dashboard", icon: LayoutDashboard, path: "/shree-vani/admin/dashboard" },
-  { label: "Banner Management", icon: Image, path: "/shree-vani/admin/banner" },
-  { label: "Folder Management", icon: Folder, path: "/shree-vani/admin/folders" },
-  { label: "File Management", icon: FileText, path: "/shree-vani/admin/files" },
-  { label: "Reports", icon: ChartNoAxesColumn, path: "/shree-vani/admin/reports" }
-];
 
 const initialForm = {
   currentPassword: "",
@@ -43,9 +39,9 @@ export default function ChangePassword() {
   const expiredUsername = location.state?.username?.trim() || "";
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
   const logoutInProgress = useRef(false);
+  const submitLock = useRef(false);
   useEffect(() => {
     if (isExpiredPassword ? !expiredUsername : !sessionStorage.getItem("svAdminToken")) {
       navigate("/shree-vani/admin/login", { replace: true });
@@ -53,7 +49,7 @@ export default function ChangePassword() {
   }, [navigate, isExpiredPassword, expiredUsername]);
 
   const logout = async () => {
-    if (logoutInProgress.current) return;
+    if (logoutInProgress.current || submitLock.current) return;
     logoutInProgress.current = true;
     setLoggingOut(true);
     try {
@@ -66,7 +62,7 @@ export default function ChangePassword() {
     } catch (error) {
       console.warn("Server logout failed; clearing local session.");
     } finally {
-      sessionStorage.removeItem("svAdminToken");
+      clearSession();
       if (api.defaults?.headers?.common) {
         delete api.defaults.headers.common.Authorization;
         delete api.defaults.headers.common.authorization;
@@ -76,6 +72,7 @@ export default function ChangePassword() {
   };
 
   const goTo = (path) => {
+    if (submitLock.current || logoutInProgress.current) return;
     setSidebarOpen(false);
     navigate(path);
   };
@@ -87,26 +84,10 @@ export default function ChangePassword() {
   const [message, setMessage] = useState(null);
 
   const requirements = [
-    {
-      label: "At least 8 characters long",
-      valid: form.newPassword.length >= 8
-    },
-    {
-      label: "At least one uppercase letter (A-Z)",
-      valid: /[A-Z]/.test(form.newPassword)
-    },
-    {
-      label: "At least one lowercase letter (a-z)",
-      valid: /[a-z]/.test(form.newPassword)
-    },
-    {
-      label: "At least one number (0-9)",
-      valid: /\d/.test(form.newPassword)
-    },
-    {
-      label: "At least one special character",
-      valid: /[^A-Za-z0-9]/.test(form.newPassword)
-    }
+    { label: "At least 15 characters", valid: form.newPassword.length >= 15 },
+    { label: "Maximum 128 characters", valid: form.newPassword.length > 0 && form.newPassword.length <= 128 },
+    { label: "Different from current password", valid: !!form.newPassword && form.newPassword !== form.currentPassword },
+    { label: "Passwords match", valid: !!form.newPassword && form.newPassword === form.confirmPassword }
   ];
 
   const handleChange = (event) => {
@@ -132,60 +113,62 @@ export default function ChangePassword() {
     }));
   };
 
-  // Only validate the session locally. Password rules are validated by Spring Boot.
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (loading) return;
-    setLoading(true);
-    setErrors({});
+    if (submitLock.current || logoutInProgress.current) return;
     setMessage(null);
-
+    const validation = {};
+    if (!form.currentPassword) validation.currentPassword = "Current password is required.";
+    else if (form.currentPassword.length > 1024) validation.currentPassword = "Current password is too long.";
+    if (form.newPassword.length < 15 || form.newPassword.length > 128) validation.newPassword = "Use 15 to 128 characters.";
+    else if (form.newPassword === form.currentPassword) validation.newPassword = "Choose a different password.";
+    if (!form.confirmPassword) validation.confirmPassword = "Confirm your new password.";
+    else if (form.newPassword !== form.confirmPassword) validation.confirmPassword = "Passwords do not match.";
+    setErrors(validation);
+    if (Object.keys(validation).length) return;
+    const token = sessionStorage.getItem("svAdminToken")?.trim();
+    if (isExpiredPassword ? !expiredUsername : !token) {
+      navigate("/shree-vani/admin/login", { replace: true });
+      return;
+    }
+    submitLock.current = true;
+    setLoading(true);
     try {
-      const token = sessionStorage.getItem("svAdminToken")
-        ?.replace(/^Bearer\s+/i, "").trim();
-      if (!isExpiredPassword && !token) {
-        navigate("/shree-vani/admin/login", { replace: true });
-        return;
-      }
-
-      // Adjust this key to match the one your login page actually stores.
-      // For stronger security, Spring Boot should derive username from the JWT.
-     const username = isExpiredPassword ? expiredUsername : sessionStorage.getItem("svAdminUsername")?.trim();
-      if (!username) {
-        setMessage({ type: "error", text: "Username is missing from the login session. Please sign in again." });
-        return;
-      }
-
       const response = await api.put(
         isExpiredPassword ? "/admin/users/admin/user/changeExpiredPassword" : "/admin/users/admin/user/changePassword",
         {
-          username,
+          ...(isExpiredPassword ? { username: expiredUsername } : {}),
           currentPassword: form.currentPassword,
           password: form.newPassword,
           confirmPassword: form.confirmPassword
-          // salt, hash and modifiedDt are generated by the backend.
         },
-        isExpiredPassword ? {} : { headers: { Authorization: `Bearer ${token}` } }
+        { timeout: 20000, ...(isExpiredPassword ? {} : { headers: { Authorization: `Bearer ${token}` } }) }
       );
-
-      if (String(response.data?.status).toLowerCase() === "success") {
-        setForm(initialForm);
-        setVisible(initialVisibility);
-        setErrors({});
-        sessionStorage.removeItem("svAdminToken");
-        sessionStorage.removeItem("svAdminUsername");
-        navigate("/shree-vani/admin/login", { replace: true, state: { successMessage: "Password changed successfully. Please sign in with your new password." } });
-      } else {
+      if (String(response.data?.status).toLowerCase() !== "success") {
         processApiErrors(response.data);
-      }
-    } catch (error) {
-      if (!isExpiredPassword && error.response?.status === 401) {
-        sessionStorage.removeItem("svAdminToken");
-        navigate("/shree-vani/admin/login", { replace: true });
         return;
       }
-      processApiErrors(error.response?.data, error.message);
+      setForm(initialForm);
+      setVisible(initialVisibility);
+      publishSession("user-verify", sessionId() || "expired-password", isExpiredPassword ? expiredUsername : username());
+      clearSession();
+      navigate("/shree-vani/admin/login", { replace: true, state: { successMessage: "Password changed successfully. Please sign in with your new password." } });
+    } catch (error) {
+      const status = error.response?.status;
+      if (status === 401 && !isExpiredPassword) {
+        clearSession();
+        navigate("/shree-vani/admin/login", { replace: true });
+      } else if (status === 429) {
+        setMessage({ type: "error", text: "Too many attempts. Please try again later." });
+      } else if (status === 403) {
+        setMessage({ type: "error", text: "Request denied. Please sign in again or contact your administrator." });
+      } else if (!error.response || status >= 500) {
+        setMessage({ type: "error", text: "Unable to confirm the password change. Check your connection and try signing in with the new password before retrying." });
+      } else {
+        processApiErrors(error.response.data);
+      }
     } finally {
+      submitLock.current = false;
       setLoading(false);
     }
   };
@@ -223,7 +206,7 @@ export default function ChangePassword() {
           return;
         }
       }
-      generalErrors.push(cleaned);
+      if (!generalErrors.includes(cleaned)) generalErrors.push(cleaned);
     });
 
     setErrors(fieldErrors);
@@ -235,6 +218,7 @@ export default function ChangePassword() {
   };
 
   const handleCancel = () => {
+    if (submitLock.current || logoutInProgress.current) return;
     navigate(isExpiredPassword ? "/shree-vani/admin/login" : "/shree-vani/admin/dashboard");
   };
 
@@ -252,6 +236,8 @@ export default function ChangePassword() {
           name={name}
           type={visible[name] ? "text" : "password"}
           value={form[name]}
+          disabled={loading || loggingOut}
+          maxLength={name === "currentPassword" ? 1024 : 128}
           onChange={handleChange}
           placeholder={`Enter ${label.toLowerCase()}`}
           autoComplete={
@@ -293,38 +279,14 @@ export default function ChangePassword() {
 
   return (
     <div className={`svcp-shell ${isExpiredPassword ? "svcp-expired-mode" : ""}`}>
-      {sidebarOpen && <button type="button" className="svcp-backdrop" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
-      {!isExpiredPassword && <aside className={`svcp-sidebar ${sidebarOpen ? "svcp-sidebar-open" : ""}`} aria-label="Admin sidebar">
-        <div className="svcp-brand">
-          <img src="/images/Logo.png" alt="Shree Vani logo" />
-          <div><strong>Shree Vani</strong><small>Admin Portal</small></div>
-        </div>
-        <nav className="svcp-nav" aria-label="Admin navigation">
-          {navigation.map(({ label, icon: Icon, path }) => (
-            <button key={path} type="button" className="svcp-nav-item" onClick={() => goTo(path)}>
-              <Icon size={21} /><span>{label}</span>
-            </button>
-          ))}
-          <button type="button" className="svcp-nav-item svcp-settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(v => !v)}>
-            <Settings size={21} /><span>Settings</span>{settingsOpen ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
-          </button>
-          {settingsOpen && <div className="svcp-submenu">
-            <button type="button" onClick={() => goTo("/shree-vani/admin/settings/profile")}>User Settings</button>
-            <button type="button" className="svcp-sub-active" aria-current="page" onClick={() => setSidebarOpen(false)}><LockKeyhole size={17} /> Change Password</button>
-          </div>}
-        </nav>
-        <button type="button" className="svcp-logout" onClick={logout} disabled={loggingOut}>
-          <LogOut size={21} /> {loggingOut ? "Logging out..." : "Logout"}
-        </button>
-      </aside>}
+      {!isExpiredPassword && <AdminSidebar sidebarOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={logout} loggingOut={loggingOut} disabled={loading || loggingOut} />}
       <div className="svcp-main">
+      {!isExpiredPassword && <button type="button" className="sva-mobile-toggle" aria-label="Open admin menu" aria-controls="common-admin-sidebar" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)}><Menu size={24} /></button>}
     <div className="cp-page">
       {!isExpiredPassword && <div className="cp-breadcrumb">
         <button
           type="button"
-          onClick={() =>
-            navigate("/shree-vani/admin/dashboard")
-          }
+          onClick={() => goTo("/shree-vani/admin/dashboard")}
         >
           Home
         </button>
@@ -398,7 +360,7 @@ export default function ChangePassword() {
               <button
                 type="submit"
                 className="cp-submit"
-                disabled={loading}
+                disabled={loading || loggingOut}
               >
                 <KeyRound size={19} />
                 {loading
@@ -410,7 +372,7 @@ export default function ChangePassword() {
                 type="button"
                 className="cp-cancel"
                 onClick={handleCancel}
-                disabled={loading}
+                disabled={loading || loggingOut}
               >
                 <X size={19} />
                 Cancel
@@ -445,6 +407,7 @@ export default function ChangePassword() {
                 </div>
               ))}
             </div>
+            <p className="cp-policy-note">Your current and previous five passwords cannot be reused. All existing sessions are revoked after a successful change.</p>
           </aside>
         </div>
       </div>

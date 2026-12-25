@@ -1,6 +1,7 @@
+import AdminSidebar from "../components/AdminSidebar";
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Image, Folder, FileText, Users, ChartNoAxesColumn, Settings, LogOut, Menu, X, Pencil, Ban } from 'lucide-react';
+import { LayoutDashboard, Image, Folder, FileText, Users, ChartNoAxesColumn, Settings, LogOut, Menu, X, Pencil, Ban, ChevronDown, ChevronUp } from 'lucide-react';
 import api from '../utils/axiosConfig';
 import '../css/ShreeVaniAdminDashboard.css';
 import { AgGridReact } from 'ag-grid-react';
@@ -11,14 +12,6 @@ const bannerGridTheme = themeQuartz.withParams({ accentColor: '#b8522c', headerB
 import { apiError, getFieldErrors, getGeneralErrors, createBanner, deactivateBanner, getBannerDetails, updateBanner, fetchBannerImage } from '../components/bannerApi';
 import '../css/Banners.css';
 
-const menuItems = [
-  { label: 'Dashboard', icon: LayoutDashboard, path: '/shree-vani/admin/dashboard' },
-  { label: 'Banner Management', icon: Image, path: '/shree-vani/admin/banner' },
-  { label: 'Folder Management', icon: Folder, path: '/shree-vani/admin/folders' },
-  { label: 'File Management', icon: FileText, path: '/shree-vani/admin/files' },
-  { label: 'Reports', icon: ChartNoAxesColumn, path: '/shree-vani/admin/reports' },
-  { label: 'Settings', icon: Settings, path: '/shree-vani/admin/settings' },
-];
 
 const initial = {
   bannerType: 'TEXT', title: '', subtitle: '', altText: '',
@@ -214,33 +207,10 @@ export default function BannerManagement() {
     finally { setDeactivating(null); }
   }
   return <div className="svd-app svb-admin-shell">
-    {sidebarOpen && <button type="button" className="svd-overlay" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)} />}
-    <aside id="svb-admin-sidebar" aria-label="Admin sidebar" className={`svd-sidebar ${sidebarOpen ? 'svd-sidebar-open' : ''}`}>
-      <button type="button" className="svb-sidebar-close" aria-label="Close menu" onClick={() => setSidebarOpen(false)}><X size={20} /></button>
-      <div className="svd-logo">
-        <img
-          src="/images/Logo.png"
-          alt="Shree Vani logo"
-          style={{
-            width: 48,
-            height: 48,
-            objectFit: 'contain',
-            flexShrink: 0,
-          }}
-        />
-        <div>
-          <strong>Shree Vani</strong>
-          <small>Admin Portal</small>
-        </div>
-      </div>
-      <nav className="svd-navigation" aria-label="Admin navigation">
-        {menuItems.map(item => <button type="button" aria-current={item.label === 'Banner Management' ? 'page' : undefined} key={item.label} className={`svd-nav-item ${item.label === 'Banner Management' ? 'active' : ''}`} onClick={() => { setSidebarOpen(false); navigate(item.path); }}><item.icon size={23} fill={item.label === 'Folder Management' ? 'currentColor' : 'none'} /><span>{item.label}</span></button>)}
-      </nav>
-      <button type="button" className="svd-logout" onClick={logout} disabled={loggingOut} aria-busy={loggingOut}><LogOut size={23} />{loggingOut ? 'Logging out...' : 'Logout'}</button>
-    </aside>
+    <AdminSidebar sidebarOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={logout} loggingOut={loggingOut} />
     <div className="svd-main-shell">
       <header className="svd-topbar">
-        <button type="button" className="svb-menu-toggle" aria-label="Toggle admin menu" aria-controls="svb-admin-sidebar" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(value => !value)}><Menu size={24} /></button>
+        <button type="button" className="svb-menu-toggle" aria-label="Toggle admin menu" aria-controls="common-admin-sidebar" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(value => !value)}><Menu size={24} /></button>
         <strong>Banner Management</strong>
       </header>
       <main className="svb-management">

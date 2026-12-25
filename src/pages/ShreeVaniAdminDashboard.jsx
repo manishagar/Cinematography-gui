@@ -1,30 +1,15 @@
+import SecurityCenter from "../components/security/SecurityCenter";
+import AdminSidebar from "../components/AdminSidebar";
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Image, Folder, FileText, Users, ChartNoAxesColumn, Settings, LogOut, Menu, Search, ChevronLeft, ChevronRight, ChevronDown, Plus, Home, File, ArrowUp, ArrowDown, X, Upload, Trash2 } from 'lucide-react';
 import '../css/ShreeVaniAdminDashboard.css';
 import api from '../utils/axiosConfig';
+import {clearSession,sessionId} from '../utils/authStorage';
+import SessionManagement from './SessionManagement';
+import SecuritySettings from '../components/SecuritySettings';
+import LoginHistory from '../components/LoginHistory';
 
-const menuItems = [
-  { label: 'Dashboard', icon: LayoutDashboard, path: '/shree-vani/admin/dashboard' },
-  { label: 'Banner Management', icon: Image, path: '/shree-vani/admin/banner' },
-  { label: 'Folder Management', icon: Folder, path: '/shree-vani/admin/folders' },
-  { label: 'File Management', icon: FileText, path: '/shree-vani/admin/files' },
-  { label: 'Reports', icon: ChartNoAxesColumn, path: '/shree-vani/admin/reports' },
-  {
-    label: 'Settings',
-    icon: Settings,
-    children: [
-      {
-        label: 'User Settings',
-        path: '/shree-vani/admin/settings/profile'
-      },
-      {
-        label: 'Change Password',
-        path: '/shree-vani/admin/settings/change-password'
-      }
-    ]
-  }
-];
 const stats = [
   { label: 'Total Files', count: '560', change: '+12%', icon: File, color: 'blue' },
   { label: 'Total Folders', count: '42', change: '+8%', icon: Folder, color: 'green' },
@@ -76,6 +61,8 @@ function FolderNode({ node, depth = 0 }) {
 }
 export default function ShreeVaniAdminDashboard() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const isSessionPage = pathname === "/shree-vani/admin/settings/session-management";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [bannerIndex, setBannerIndex] = useState(0);
   const [search, setSearch] = useState('');
@@ -90,12 +77,12 @@ export default function ShreeVaniAdminDashboard() {
   const userName = 'Admin'; // Replace with authenticated user profile from backend.
   const [loggingOut, setLoggingOut] = useState(false);
   const logoutInProgress = useRef(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const logout = async () => {
     if (logoutInProgress.current) return;
     logoutInProgress.current = true;
     setLoggingOut(true);
+    const owner = sessionId();
 
     try {
       const storedToken = sessionStorage.getItem('svAdminToken');
@@ -113,7 +100,8 @@ export default function ShreeVaniAdminDashboard() {
       // Do not retain the local session if the API is unavailable or the token expired.
       console.warn('Local logout completed, but the logout API request failed.');
     } finally {
-      sessionStorage.removeItem('svAdminToken');
+      if(sessionId()!==owner)return;
+      clearSession();
       // Remove a cached default header if the shared client has one.
       if (api.defaults?.headers?.common) {
         delete api.defaults.headers.common.Authorization;
@@ -135,73 +123,7 @@ export default function ShreeVaniAdminDashboard() {
   const searchMatches = [...files.map(f => ({ label: f.name, type: 'File' })), ...folders.map(f => ({ label: f.name, type: 'Folder' }))].filter(item => item.label.toLowerCase().includes(search.toLowerCase()));
   return (
     <div className="svd-app svd-premium">
-      {sidebarOpen && <div className="svd-overlay" onClick={() => setSidebarOpen(false)} />}
-      <aside className={`svd-sidebar ${sidebarOpen ? 'svd-sidebar-open' : ''}`}>
-        <div className="svd-logo">
-          <img
-            src="/images/Logo.png"
-            alt="Shree Vani logo"
-            style={{
-              width: 48,
-              height: 48,
-              objectFit: 'contain',
-              flexShrink: 0,
-            }}
-          />
-          <div>
-            <strong>Shree Vani</strong>
-            <small>Admin Portal</small>
-          </div>
-        </div>
-        <nav className="svd-navigation" aria-label="Admin navigation">
-
-          {menuItems.map((item) => (
-            <React.Fragment key={item.label}>
-              <button
-                type="button"
-                className="svd-nav-item"
-                aria-expanded={item.children ? settingsOpen : undefined}
-                onClick={() => {
-                  if (item.children) {
-                    setSettingsOpen(prev => !prev);
-                  } else {
-                    setSidebarOpen(false);
-                    navigate(item.path);
-                  }
-                }}
-              >
-                <item.icon size={23} />
-                <span>{item.label}</span>
-                {item.children && (
-                  settingsOpen
-                    ? <ChevronDown size={18} />
-                    : <ChevronRight size={18} />
-                )}
-              </button>
-
-              {item.children && settingsOpen && (
-                <div className="svd-submenu">
-                  {item.children.map(child => (
-                    <button
-                      key={child.path}
-                      type="button"
-                      className="svd-submenu-item"
-                      onClick={() => {
-                        setSidebarOpen(false);
-                        navigate(child.path);
-                      }}
-                    >
-                      {child.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </React.Fragment>
-          ))}
-
-        </nav>
-        <button type="button" className="svd-logout" onClick={logout} disabled={loggingOut} aria-busy={loggingOut}><LogOut size={23} />{loggingOut ? 'Logging out...' : 'Logout'}</button>
-      </aside>
+      <AdminSidebar sidebarOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={logout} loggingOut={loggingOut} />
       <div className="svd-main-shell">
         <header className="svd-topbar">
           <button className="svd-icon-button" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle menu"><Menu size={25} /></button>
@@ -210,6 +132,7 @@ export default function ShreeVaniAdminDashboard() {
           </div>
         </header>
         <main className="svd-content">
+          {pathname === "/shree-vani/admin/settings/security-center" ? <SecurityCenter api={api} /> : pathname === "/shree-vani/admin/settings/security" ? <SecuritySettings /> : pathname === "/shree-vani/admin/settings/login-history" ? <LoginHistory /> : isSessionPage ? <SessionManagement /> : <>
           <div className="svd-welcome"><div><span className="svd-welcome-kicker">SHREE VANI • CONTROL CENTER</span><h1>Welcome Back, {userName}! <span aria-hidden="true">✦</span></h1><p>Manage your content, community and digital experiences in one place.</p></div><span className="svd-date" style={{ color: '#1e293b', backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', padding: '10px 16px', borderRadius: 6, fontSize: 14, fontWeight: 600, lineHeight: 1.5, opacity: 1, flexShrink: 0, maxWidth: '100%', whiteSpace: 'normal' }}>{new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date())}</span></div>
           <div className="svd-demo-note">Dashboard overview • Sample figures shown until API integration</div><section className="svd-stats" aria-label="Dashboard statistics">{stats.map(stat => <div className="svd-stat-card" key={stat.label}><span className={`svd-stat-icon ${stat.color}`}><stat.icon size={33} fill={stat.label === 'Total Folders' ? 'currentColor' : 'none'} /></span><div className="svd-stat-copy"><span>{stat.label}</span><strong>{stat.count}</strong><small className={stat.change === '+0%' ? 'muted' : 'positive'}>{stat.change === '+0%' ? <ArrowDown size={13} /> : <ArrowUp size={13} />} {stat.change}</small></div><svg className={`svd-sparkline ${stat.color}`} viewBox="0 0 95 55" aria-hidden="true"><polyline points="0,49 13,36 25,39 39,30 52,20 65,18 77,12 87,15 95,5" /></svg></div>)}</section>
           <section className="svd-banner" aria-label="Featured banners"><div className="svd-banner-overlay" /><button className="svd-banner-arrow left" onClick={() => changeBanner(-1)} aria-label="Previous banner"><ChevronLeft /></button><div className="svd-banner-content"><small>{banner.eyebrow}</small><h2>{banner.title}</h2><p>{banner.description}</p><button className="svd-primary-button" onClick={() => navigate(bannerIndex === 2 ? '/shree-vani/admin/banner' : '/shree-vani/admin/files')}>{banner.button} <span>→</span></button></div><div className="svd-banner-side">Ideas<br />Drive<br />Change<div /></div><button className="svd-banner-arrow right" onClick={() => changeBanner(1)} aria-label="Next banner"><ChevronRight /></button><div className="svd-banner-dots">{banners.map((_, i) => <button key={i} className={i === bannerIndex ? 'active' : ''} aria-label={`Go to banner ${i + 1}`} onClick={() => setBannerIndex(i)} />)}</div></section>
@@ -217,6 +140,7 @@ export default function ShreeVaniAdminDashboard() {
             <div className="svd-panel"><div className="svd-panel-heading"><h3>Latest Files</h3><button onClick={() => setShowAllFiles(!showAllFiles)}>{showAllFiles ? 'Show Less' : 'View All'}</button></div><div className="svd-file-table-wrap"><table className="svd-file-table"><thead><tr><th>Name</th><th>Size</th><th>Uploaded On</th></tr></thead><tbody>{files.slice(0, showAllFiles ? undefined : 5).map(file => <tr key={file.name}><td><span className={`svd-file-type ${file.type}`}>{file.type === 'pdf' ? '⌁' : file.type === 'doc' ? 'W' : file.type === 'xls' ? 'X' : 'P'}</span>{file.name}</td><td>{file.size}</td><td>{file.date}</td></tr>)}</tbody></table></div></div>
             <div className="svd-panel"><div className="svd-panel-heading"><h3>Folder Structure</h3><button className="svd-create-folder" onClick={() => setFolderModal(true)}><Plus size={17} /> Create Folder</button></div><div className="svd-tree"><div className="svd-tree-root"><span>⌄</span><Home size={20} fill="#253b5c" />Root</div>{folders.map(folder => <FolderNode key={folder.id} node={folder} />)}</div></div></section>
           {notice && <div className="svd-notice" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss"><X size={15} /></button></div>}
+          </>}
         </main>
       </div>
       {folderModal && <div className="svd-modal-backdrop" onClick={() => setFolderModal(false)}><form className="svd-modal" onClick={e => e.stopPropagation()} onSubmit={createFolder}><h3>Create Folder</h3><label htmlFor="new-folder-name">Folder name</label><input id="new-folder-name" autoFocus value={folderName} onChange={e => setFolderName(e.target.value)} maxLength={100} placeholder="Enter folder name" required /><div><button type="button" onClick={() => setFolderModal(false)}>Cancel</button><button className="svd-primary-button" type="submit">Create Folder</button></div></form></div>}

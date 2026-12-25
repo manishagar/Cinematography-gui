@@ -105,3 +105,5 @@
 .svd-submenu-item:hover {
   background: rgba(148, 163, 184, 0.15);
 }
+.svd-premium .svd-submenu-item.active { background: #ffffff19; color: #ffd1a5; font-weight: 700; }
+.svd-premium .svd-sidebar { overflow-y: auto; }

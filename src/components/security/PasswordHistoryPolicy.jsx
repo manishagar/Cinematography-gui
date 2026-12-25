@@ -1,0 +1,1 @@
+import React from 'react'; export default function PasswordHistoryPolicy({settings}){return <section><h2>Password history</h2><p>Previous passwords remembered: {settings?.passwordHistoryCount??'Unavailable'}</p><p>Password history applies to password changes and resets. Password values are never displayed.</p></section>}

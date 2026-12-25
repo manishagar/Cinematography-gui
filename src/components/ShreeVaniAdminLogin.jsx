@@ -1,5 +1,8 @@
+import MfaCode from "./MfaCode";
+import TurnstileCaptcha from "../components/TurnstileCaptcha";
 
-import React, { useState } from "react";
+import "../css/SessionEnhancements.css";
+import React, { useState, useRef, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 
 import ShreeVaniHeader from "../pages/ShreeVaniHeader";
@@ -8,46 +11,42 @@ import "../css/ShreeVani.css";
 import "../css/ShreeVaniAdmin.css";
 import "../css/ShreeVaniAdminLogin.css";
 import "../css/PasswordExpiry.css";
+import "../css/ForgotPassword.css";
 
 import api from "../utils/axiosConfig";
+import { saveSession, sessionId, clearSession } from "../utils/authStorage";
+import { readNotice, clearNotice } from "../utils/remoteLogoutNotice";
+import OtpLogin from "./OtpLogin";
+import ForgotPassword from "./ForgotPassword";
 
-// Convert username/password into Base64
-const encodeBase64 = (value) => {
-  const bytes = new TextEncoder().encode(value);
-
-  let binary = "";
-
-  bytes.forEach((byte) => {
-    binary += String.fromCharCode(byte);
-  });
-
-  return btoa(binary);
+const getLoginErrorMessage = (data, fallback = "") => {
+  // Only display structured API messages, not proxy HTML or stack traces.
+  const messages = [
+    ...(Array.isArray(data?.messages) ? data.messages : [data?.messages]),
+    data?.message,
+  ].filter(message => typeof message === "string" && message.trim())
+    .map(message => message.trim())
+    .filter(message => !/^API executed with (?:errors|warnings)!?$/i.test(message));
+  return [...new Set(messages)].join(" ") || fallback;
 };
 
-const getLoginErrorMessage = (responseData, fallback = "") => {
-  const rawMessages = typeof responseData === "string"
-    ? [responseData]
-    : [
-      ...(Array.isArray(responseData?.messages)
-        ? responseData.messages
-        : responseData?.messages ? [responseData.messages] : []),
-      ...(responseData?.message ? [responseData.message] : []),
-    ];
-
-  const messages = rawMessages
-    .map((message) =>
-      typeof message === "string"
-        ? message
-        : message?.defaultMessage || message?.message || ""
-    )
-    .flatMap((message) => message.split(/\n|,\s*/))
-    .map((message) => message.trim())
-    .filter((message) =>
-      message &&
-      !/^API executed with (?:errors|warnings)!?$/i.test(message)
-    );
-
-  return [...new Set(messages)].join(", ") || fallback;
+const loginError = (err) => {
+  const status = err.response?.status;
+  const data = err.response?.data;
+  if (err.code === "ECONNABORTED" || err.code === "ETIMEDOUT")
+    return "The login request timed out. Check your connection and try again.";
+  if (!err.response && err.request)
+    return "Unable to connect to the server. Check your network and try again.";
+  switch (status) {
+    case 400: return getLoginErrorMessage(data, "Invalid login request.");
+    case 401: return "Invalid email or password.";
+    case 403: return "Access denied. Contact your administrator if the problem continues.";
+    case 409: return "Maximum active sessions reached. Sign out from another device or wait for an existing session to expire.";
+    case 429: return "Too many login attempts. Please try again later.";
+    case 404: case 405: return "Login service endpoint unavailable. Contact your administrator.";
+    case 502: case 503: case 504: return "Authentication service temporarily unavailable. Please try again later.";
+    default: return status >= 500 ? "Unable to sign in due to a server error. Please try again later." : "Unable to sign in. Please try again.";
+  }
 };
 
 const ShreeVaniAdminLogin = () => {
@@ -55,149 +54,114 @@ const ShreeVaniAdminLogin = () => {
   const location = useLocation();
   const [successMessage, setSuccessMessage] = useState(location.state?.successMessage || "");
 
+  const [sessionNotice, setSessionNotice] = useState(() => readNotice());
+  useEffect(() => { clearNotice(); }, []);
+
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [replaceOldest, setReplaceOldest] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [passwordExpired, setPasswordExpired] = useState(false);
+  const [expiredUsername, setExpiredUsername] = useState("");
+  const [captchaRequired, setCaptchaRequired] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const [loginMethod, setLoginMethod] = useState("password");
 
-  // Admin Login API
+  const loginLock = useRef(false);
+  const [challenge,setChallenge]=useState(null);
+  const [mfaCode,setMfaCode]=useState("");
+
+  const switchMethod = (method) => {
+    if (loading || loginLock.current) return;
+    setPassword("");
+    setShowPassword(false);
+    setError("");
+    setSuccessMessage("");
+    setPasswordExpired(false);
+    setExpiredUsername("");
+    setCaptchaToken("");
+    setCaptchaReset(n => n + 1);
+    setChallenge(null); setMfaCode("");
+    setLoginMethod(method);
+  };
+
+  const handlePasswordExpiry = (data, status) => {
+    if (status !== 403) return false;
+    const expired = data?.errorCode === "PASSWORD_EXPIRED" ||
+      /password has expired/i.test(getLoginErrorMessage(data));
+    if (!expired) return false;
+    if (typeof data?.username !== "string" || !data.username.trim()) {
+      setError("Password expired, but the server did not return your username. Contact your administrator.");
+      return true;
+    }
+    setExpiredUsername(data.username);
+    setPasswordExpired(true);
+    setPassword("");
+    setShowPassword(false);
+    setError("Your password has expired. Please change your password.");
+    return true;
+  };
+
   const handleLogin = async (event) => {
     event.preventDefault();
-
+    if (loginLock.current || loading || loginMethod !== "password") return;
     setSuccessMessage("");
     setError("");
     setPasswordExpired(false);
-
-    const trimmedUsername = username.trim();
-
-    if (!trimmedUsername || !password) {
-      setError("Please enter both username and password.");
+    setExpiredUsername("");
+    const email = username.trim();
+    if (!email || !password) {
+      setError("Please enter both email and password.");
       return;
     }
-
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email) || password.length > 1024) {
+      setError("Please enter a valid email and password.");
+      return;
+    }
+    if (captchaRequired && !captchaToken) {
+      setError("Complete CAPTCHA first.");
+      return;
+    }
+    loginLock.current = true;
     setLoading(true);
-
     try {
-      // Step 1: Encode credentials
-      const encodedUsername = encodeBase64(trimmedUsername);
-      const encodedPassword = encodeBase64(password);
-
-      // Step 2: Prepare URL parameters
-      const params = new URLSearchParams();
-
-      params.append("username", encodedUsername);
-      params.append("password", encodedPassword);
-
-      // Step 3: Spring Boot endpoint
-      const url =
-        `/admin/users/admin/login?${params.toString()}`;
-
-      // Step 4: Call backend API
-      const response = await api.get(url);
-
-      // Step 5: Read API response
-      const result = response.data;
-      if (handlePasswordExpiry(result)) {
+      const { data: result } = await api.post("/admin/users/admin/login", {
+        email, password, captchaToken: captchaToken || null, challengeId: challenge?.challengeId || null, code: challenge ? mfaCode : null,
+      }, { timeout: 60000, withCredentials: true, params: replaceOldest ? { replaceOldest: true } : {} });
+      if(result?.status === "MFA_REQUIRED" && result.challengeId){setChallenge(result);setMfaCode("");return;}
+      if (!result || String(result.status).toUpperCase() !== "SUCCESS" ||
+        typeof result.data !== "string" || !result.data.trim() ||
+        typeof result.username !== "string" || !result.username.trim() ||
+        (import.meta.env.VITE_SESSION_ENABLED === "true" && !sessionId(result.data))) {
+        setError("The server returned an incomplete authentication response. Contact your administrator.");
         return;
       }
-      if (!result || typeof result !== "object") {
-        throw new Error(
-          "Login API returned an unexpected response. Check the Nginx API proxy configuration."
-        );
+      try {
+        saveSession(result.data, result.username, import.meta.env.VITE_SESSION_ENABLED === "true");
+      } catch {
+        clearSession();
+        setError("Unable to save your session. Enable browser storage and try again.");
+        return;
       }
-
-      const status = String(
-        result.status || ""
-      ).toUpperCase();
-
-      // Step 6: Validate API status
-      if (status !== "SUCCESS") {
-        throw new Error(
-          getLoginErrorMessage(result, "Invalid username or password.")
-        );
-      }
-
-      // Step 7: Extract token
-      const token = result.data;
-
-      if (
-        typeof token !== "string" ||
-        !token.trim()
-      ) {
-        throw new Error(
-          "Authentication token was not returned by the server."
-        );
-      }
-
-      // Step 8: Save token
-      sessionStorage.setItem("svAdminToken", token);
-      sessionStorage.setItem("svAdminUsername", trimmedUsername);
-
-      // Step 9: Navigate to dashboard
-      navigate("/shree-vani/admin/dashboard", {
-        replace: true,
-      });
-
+      setPassword(""); setChallenge(null); setMfaCode("");
+      navigate("/shree-vani/admin/dashboard", { replace: true });
     } catch (err) {
-      const responseData = err.response?.data;
-
-      if (handlePasswordExpiry(responseData)) return;
-
-      let errorMessage = getLoginErrorMessage(
-        responseData ?? err.message
-      );
-
-      if (!errorMessage && err.response?.status === 401) {
-        errorMessage = "Invalid username or password.";
-      } else if (!errorMessage && err.response?.status === 403) {
-        errorMessage = "Access denied.";
-      } else if (!errorMessage && err.response?.status >= 500) {
-        errorMessage = "Server error. Please try again later.";
-      } else if (!errorMessage && err.request) {
-        errorMessage = "Unable to connect to the backend server.";
-      } else if (!errorMessage) {
-        errorMessage = err.message || "Unable to sign in. Please try again.";
+      if(challenge && err.response?.status!==428){setChallenge(null);setMfaCode("");setPassword("");setError(getLoginErrorMessage(err.response?.data,"MFA verification failed. Start login again."));}
+      else if (err.response?.status === 428) {
+        setCaptchaRequired(true);
+        setError("Complete CAPTCHA and try again.");
+      } else if (!handlePasswordExpiry(err.response?.data, err.response?.status)) {
+        setError(loginError(err));
       }
-
-      setError(errorMessage);
-
     } finally {
-
+      setCaptchaToken("");
+      setCaptchaReset(n => n + 1);
+      loginLock.current = false;
       setLoading(false);
     }
-  };
-
-  const handlePasswordExpiry = (responseData) => {
-
-    const messages = Array.isArray(responseData?.messages)
-      ? responseData.messages
-      : [responseData?.message || ""];
-
-    const expired =
-      responseData?.errorCode === "PASSWORD_EXPIRED" ||
-      messages.some((message) =>
-        String(message)
-          .toLowerCase()
-          .includes("password has expired")
-      );
-
-    if (expired) {
-
-      sessionStorage.removeItem("svAdminToken");
-      sessionStorage.removeItem("svAdminUsername");
-
-      setPasswordExpired(true);
-
-      setError(
-        "Your password has expired. Please change your password."
-      );
-
-      return true;
-    }
-
-    return false;
   };
 
   return (
@@ -229,111 +193,162 @@ const ShreeVaniAdminLogin = () => {
             </div>
 
             {/* Title */}
-            <div className="sv-login-welcome">WELCOME BACK</div>
-            <h1>Admin Login<span className="sv-login-dot">.</span></h1>
+            {loginMethod !== "forgot" && <>
+              <div className="sv-login-welcome">WELCOME BACK</div>
+              <h1>Admin Login<span className="sv-login-dot">.</span></h1>
 
-            <p className="sv-admin-login-subtitle">
-              Sign in to your Shree Vani Jagat dashboard.
-            </p>
+              <p className="sv-admin-login-subtitle">
+                Sign in to your Shree Vani Jagat dashboard.
+              </p>
 
-            {/* Login Form */}
-            <form onSubmit={handleLogin}>
+              <div className="sv-otp-tabs" role="group" aria-label="Login method">
+                <button type="button" aria-pressed={loginMethod === "password"}
+                  disabled={loading} onClick={() => switchMethod("password")}>Login with Password</button>
+                <button type="button" aria-pressed={loginMethod === "otp"}
+                  disabled={loading} onClick={() => switchMethod("otp")}>Login with OTP</button>
+              </div>
+            </>}
+            {sessionNotice && <div role="alert" className="sv-admin-login-error">
+              <strong>Session ended</strong><p>{sessionNotice}</p>
+              <button type="button" className="sv-admin-forgot-link" onClick={() => setSessionNotice("")}>Dismiss</button>
+            </div>}
+            {loginMethod === "otp" && <OtpLogin onBusyChange={setLoading} />}
+            {loginMethod === "forgot" && <ForgotPassword onBack={() => switchMethod("password")} />}
+            {loginMethod === "password" && <div>
+              {/* Login Form */}
+              <form onSubmit={handleLogin} aria-busy={loading}>
 
-              {/* Username */}
-              <label htmlFor="sv-admin-username">
-                Username
-              </label>
 
-              <input
-                id="sv-admin-username"
-                type="text"
-                autoComplete="username"
-                value={username}
-                onChange={(e) =>
-                  setUsername(e.target.value)
-                }
-                placeholder="Enter username"
-                disabled={loading}
-                required
-              />
+                {challenge && <><MfaCode method="password" code={mfaCode} onChange={setMfaCode} busy={loading}/><button type="button" disabled={loading} onClick={()=>{setChallenge(null);setMfaCode("");setPassword("");setError("");}}>Back to login</button></>}
+                {!challenge && <>
+                {/* Username */}
+                <label htmlFor="sv-admin-username">
+                  Registered Email
+                </label>
 
-              {/* Password */}
-              <label htmlFor="sv-admin-password">
-                Password
-              </label>
-
-              <div className="sv-admin-password-field">
                 <input
-                  id="sv-admin-password"
-                  type={
-                    showPassword
-                      ? "text"
-                      : "password"
+                  id="sv-admin-username"
+                  type="email"
+                  maxLength={254}
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => { setUsername(e.target.value); setPasswordExpired(false); setExpiredUsername(""); setError(""); }
                   }
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) =>
-                    setPassword(e.target.value)
-                  }
-                  placeholder="Enter password"
+                  placeholder="Enter registered email"
                   disabled={loading}
                   required
                 />
 
+                {/* Password */}
+                <label htmlFor="sv-admin-password">
+                  Password
+                </label>
+
+                <div className="sv-admin-password-field">
+                  <input
+                    id="sv-admin-password"
+                    type={
+                      showPassword
+                        ? "text"
+                        : "password"
+                    }
+                    autoComplete="current-password"
+                    maxLength={1024}
+                    value={password}
+                    onChange={(e) => { setPassword(e.target.value); setPasswordExpired(false); setExpiredUsername(""); setError(""); }
+                    }
+                    placeholder="Enter password"
+                    disabled={loading}
+                    required
+                  />
+
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() =>
+                      setShowPassword((prev) => !prev)
+                    }
+                    aria-label={
+                      showPassword
+                        ? "Hide password"
+                        : "Show password"
+                    }
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
+
+                <div className="sv-admin-forgot-row">
+                  <button
+                    type="button"
+                    className="sv-admin-forgot-link"
+                    disabled={loading}
+                    onClick={() => switchMethod("forgot")}
+                  >
+                    Forgot Password?
+                  </button>
+                </div>
+
+                </>}
+                {successMessage && <p role="status" className="sv-admin-login-success">{successMessage}</p>}
+                {/* Error */}
+                {error && (
+                  <p
+                    role="alert"
+                    className="sv-admin-login-error"
+                  >
+                    {error}
+                  </p>
+                )}
+
+                {captchaRequired && <div className="sv-login-captcha">
+                  <TurnstileCaptcha onToken={setCaptchaToken} resetKey={captchaReset} />
+                  <button type="button" className="sv-admin-forgot-link" disabled={loading}
+                    onClick={() => { setCaptchaToken(""); setCaptchaReset(n => n + 1); }}>Reload CAPTCHA</button>
+                </div>}
+                {/* Submit */}
+                <label className="sv-replace-choice">
+                  <input
+                    type="checkbox"
+                    checked={replaceOldest}
+                    disabled={loading}
+                    onChange={(e) => setReplaceOldest(e.target.checked)}
+                  />
+
+                  <span className="sv-replace-choice-text">
+                    If the session limit is reached,
+                    sign out my oldest session.
+                  </span>
+                </label>
                 <button
-                  type="button"
-                  onClick={() =>
-                    setShowPassword((prev) => !prev)
-                  }
-                  aria-label={
-                    showPassword
-                      ? "Hide password"
-                      : "Show password"
-                  }
+                  className="sv-admin-login-submit"
+                  type="submit"
+                  disabled={loading || (challenge && !/^(?:\d{6}|[0-9a-fA-F]{32})$/.test(mfaCode)) || (captchaRequired && !captchaToken)}
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  {loading
+                    ? "Signing in..."
+                    : challenge ? "Verify & Sign In" : "Sign In"}
                 </button>
-              </div>
+                {passwordExpired && (
+                  <button
+                    type="button"
+                    className="sv-admin-change-password-btn"
+                    disabled={loading || !expiredUsername}
+                    onClick={() =>
+                      navigate("/shree-vani/admin/expired-password", {
+                        replace: true,
+                        state: {
+                          username: expiredUsername
+                        }
+                      })
+                    }
+                  >
+                    Change Password
+                  </button>
+                )}
 
-              {successMessage && <p role="status" className="sv-admin-login-success">{successMessage}</p>}
-              {/* Error */}
-              {error && (
-                <p
-                  role="alert"
-                  className="sv-admin-login-error"
-                >
-                  {error}
-                </p>
-              )}
-
-              {/* Submit */}
-              <button
-                className="sv-admin-login-submit"
-                type="submit"
-                disabled={loading}
-              >
-                {loading
-                  ? "Signing in..."
-                  : "Sign In"}
-              </button>
-              {passwordExpired && (
-                <button
-                  type="button"
-                  className="sv-admin-change-password-btn"
-                  onClick={() =>
-                    navigate("/shree-vani/admin/expired-password", {
-                      replace: true,
-                      state: {
-                        username: username.trim()
-                      }
-                    })
-                  }
-                >
-                  Change Password
-                </button>
-              )}
-
-            </form>
+              </form>
+            </div>}
 
             {/* Back */}
             <Link
