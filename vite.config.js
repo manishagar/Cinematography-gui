@@ -12,11 +12,10 @@ export default defineConfig(({ mode, command, isPreview }) => {
     mode === 'development' &&
     !isPreview
 
-  const host = env.HOST || 'desktop-s31r7k7'
-  let https
+    const host = env.HOST || 'desktop-s31r7k7'
 
 
-  if (isDevelopment) {
+   if (isDevelopment) {
 
     const certFile =
       env.SSL_CRT_FILE ||
