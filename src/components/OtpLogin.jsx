@@ -19,6 +19,7 @@ export default function OtpLogin({ onBusyChange }) {
   const [replaceOldest, setReplaceOldest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [emailError, setEmailError] = useState("");
   const [otpError, setOtpError] = useState("");
   const otpInput = useRef(null);
   useEffect(() => { if (otpError && !busy) otpInput.current?.focus(); }, [otpError, busy]);
@@ -89,8 +90,10 @@ export default function OtpLogin({ onBusyChange }) {
     event.preventDefault();
     if (!challenge) {
       const identifier = email.trim();
+      setError(""); setMessage(""); setEmailError("");
+      if (!identifier) { setEmailError("Registered email is required."); return; }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier) || identifier.length > 254) {
-        setError("Enter a valid registered email address."); return;
+        setEmailError("Please enter a valid email address."); return;
       }
       return run(async () => acceptChallenge(await sendOtp(identifier)));
     }
@@ -109,10 +112,11 @@ export default function OtpLogin({ onBusyChange }) {
       navigate("/shree-vani/admin/dashboard", { replace: true });
     }, "verify");
   };
-  return <form className="sv-otp-form" onSubmit={submit}>
+  return <form className="sv-otp-form" onSubmit={submit} noValidate>
     {!mfa && <>
     <label htmlFor="sv-otp-email">Registered Email</label>
-    <input id="sv-otp-email" type="email" autoComplete="email" required maxLength={254} value={email} disabled={busy || !!challenge} onChange={e => setEmail(e.target.value)} placeholder="Enter registered email" />
+    <input id="sv-otp-email" aria-invalid={!!emailError} aria-describedby={emailError ? "sv-otp-email-error" : undefined} type="email" autoComplete="email" required maxLength={254} value={email} disabled={busy || !!challenge} onChange={e => { setEmail(e.target.value); setEmailError(""); }} placeholder="Enter registered email" />
+    {emailError && <p id="sv-otp-email-error" className="sv-login-field-error" role="alert">{emailError}</p>}
     {challenge && <>
       <label htmlFor="sv-otp-code">{mfa ? "Enter authenticator code" : "Enter email OTP"}</label>
       <input id="sv-otp-code" ref={otpInput} aria-invalid={!!otpError} aria-describedby={otpError ? "sv-otp-error" : undefined} type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={challenge.length} pattern={`[0-9]{${challenge.length}}`} required disabled={busy || !remaining} value={otp} onChange={e => { setOtp(e.target.value.replace(/\D/g, "").slice(0, challenge.length)); setOtpError(""); }} placeholder="Enter OTP" />
@@ -142,7 +146,7 @@ export default function OtpLogin({ onBusyChange }) {
         </span>
       </label>
     )}
-    <button type="submit" className="sv-admin-login-submit" disabled={busy || (challenge ? !remaining || (mfa ? !/^(?:[0-9]{6}|[0-9a-fA-F]{32})$/.test(otp) : otp.length !== challenge.length) || (captchaRequired && !captchaToken) : !email.trim())}>{busy ? "Please wait..." : challenge ? (mfa ? "Verify & Login" : "Verify OTP & Login") : "Send OTP"}</button>
+    <button type="submit" className="sv-admin-login-submit" disabled={busy || (challenge ? !remaining || (mfa ? !/^(?:[0-9]{6}|[0-9a-fA-F]{32})$/.test(otp) : otp.length !== challenge.length) || (captchaRequired && !captchaToken) : false)}>{busy ? "Please wait..." : challenge ? (mfa ? "Verify & Login" : "Verify OTP & Login") : "Send OTP"}</button>
     {challenge && <div className="sv-otp-actions">
       {!mfa && <button type="button" disabled={busy || cooldown > 0} onClick={() => { if (Date.now() >= challenge.resend) run(async () => acceptChallenge(await resendOtp(challenge.id), "resend"), "resend"); }}>{cooldown ? `Resend OTP (${cooldown}s)` : "Resend OTP"}</button>}
       <button type="button" disabled={busy} onClick={() => { setMfa(false); setChallenge(null); setOtp(""); setOtpError(""); setError(""); setMessage(""); setCaptchaRequired(false); setCaptchaToken(""); setCaptchaReset(n => n + 1); }}>{mfa ? "Back to login" : "Change Email"}</button>

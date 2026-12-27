@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from "lucide-react";
 import MfaCode from "./MfaCode";
 import TurnstileCaptcha from "../components/TurnstileCaptcha";
 
@@ -40,7 +41,7 @@ const loginError = (err) => {
   switch (status) {
     case 400: return getLoginErrorMessage(data, "Invalid login request.");
     case 401: return "Invalid email or password.";
-    case 403: return "Access denied. Contact your administrator if the problem continues.";
+    case 403: return getLoginErrorMessage(data, "Access denied. Contact your administrator if the problem continues.");
     case 409: return "Maximum active sessions reached. Sign out from another device or wait for an existing session to expire.";
     case 429: return "Too many login attempts. Please try again later.";
     case 404: case 405: return "Login service endpoint unavailable. Contact your administrator.";
@@ -63,6 +64,7 @@ const ShreeVaniAdminLogin = () => {
   const [replaceOldest, setReplaceOldest] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [passwordExpired, setPasswordExpired] = useState(false);
   const [expiredUsername, setExpiredUsername] = useState("");
   const [captchaRequired, setCaptchaRequired] = useState(false);
@@ -76,6 +78,7 @@ const ShreeVaniAdminLogin = () => {
 
   const switchMethod = (method) => {
     if (loading || loginLock.current) return;
+    setFieldErrors({});
     setPassword("");
     setShowPassword(false);
     setError("");
@@ -113,14 +116,13 @@ const ShreeVaniAdminLogin = () => {
     setPasswordExpired(false);
     setExpiredUsername("");
     const email = username.trim();
-    if (!email || !password) {
-      setError("Please enter both email and password.");
-      return;
-    }
-    if (email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email) || password.length > 1024) {
-      setError("Please enter a valid email and password.");
-      return;
-    }
+    const errors = {};
+    if (!email) errors.email = "Registered email is required.";
+    else if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "Please enter a valid email address.";
+    if (!password) errors.password = "Password is required.";
+    else if (password.length > 1024) errors.password = "Password is too long.";
+    setFieldErrors(errors);
+    if (Object.keys(errors).length) return;
     if (captchaRequired && !captchaToken) {
       setError("Complete CAPTCHA first.");
       return;
@@ -216,7 +218,7 @@ const ShreeVaniAdminLogin = () => {
             {loginMethod === "forgot" && <ForgotPassword onBack={() => switchMethod("password")} />}
             {loginMethod === "password" && <div>
               {/* Login Form */}
-              <form onSubmit={handleLogin} aria-busy={loading}>
+              <form onSubmit={handleLogin} aria-busy={loading} noValidate>
 
 
                 {challenge && <><MfaCode method="password" code={mfaCode} onChange={setMfaCode} busy={loading}/><button type="button" disabled={loading} onClick={()=>{setChallenge(null);setMfaCode("");setPassword("");setError("");}}>Back to login</button></>}
@@ -228,25 +230,31 @@ const ShreeVaniAdminLogin = () => {
 
                 <input
                   id="sv-admin-username"
+                  aria-invalid={!!fieldErrors.email}
+                  aria-describedby={fieldErrors.email ? "sv-login-email-error" : undefined}
                   type="email"
                   maxLength={254}
                   autoComplete="username"
                   value={username}
-                  onChange={(e) => { setUsername(e.target.value); setPasswordExpired(false); setExpiredUsername(""); setError(""); }
+                  onChange={(e) => { setUsername(e.target.value); setFieldErrors(prev => ({ ...prev, email: undefined })); setPasswordExpired(false); setExpiredUsername(""); setError(""); }
                   }
                   placeholder="Enter registered email"
                   disabled={loading}
                   required
                 />
 
+                {fieldErrors.email && <p id="sv-login-email-error" className="sv-login-field-error" role="alert">{fieldErrors.email}</p>}
+
                 {/* Password */}
                 <label htmlFor="sv-admin-password">
                   Password
                 </label>
 
-                <div className="sv-admin-password-field">
+                <div className={`sv-admin-password-field${fieldErrors.password ? " sv-login-invalid" : ""}`}>
                   <input
                     id="sv-admin-password"
+                    aria-invalid={!!fieldErrors.password}
+                    aria-describedby={fieldErrors.password ? "sv-login-password-error" : undefined}
                     type={
                       showPassword
                         ? "text"
@@ -255,7 +263,7 @@ const ShreeVaniAdminLogin = () => {
                     autoComplete="current-password"
                     maxLength={1024}
                     value={password}
-                    onChange={(e) => { setPassword(e.target.value); setPasswordExpired(false); setExpiredUsername(""); setError(""); }
+                    onChange={(e) => { setPassword(e.target.value); setFieldErrors(prev => ({ ...prev, password: undefined })); setPasswordExpired(false); setExpiredUsername(""); setError(""); }
                     }
                     placeholder="Enter password"
                     disabled={loading}
@@ -264,6 +272,8 @@ const ShreeVaniAdminLogin = () => {
 
                   <button
                     type="button"
+                    className="sv-password-toggle"
+                    title={showPassword ? "Hide password" : "Show password"}
                     disabled={loading}
                     onClick={() =>
                       setShowPassword((prev) => !prev)
@@ -274,9 +284,15 @@ const ShreeVaniAdminLogin = () => {
                         : "Show password"
                     }
                   >
-                    {showPassword ? "Hide" : "Show"}
+                    {showPassword ? (
+                      <EyeOff size={20} strokeWidth={1.8} aria-hidden="true" />
+                    ) : (
+                      <Eye size={20} strokeWidth={1.8} aria-hidden="true" />
+                    )}
                   </button>
                 </div>
+
+                {fieldErrors.password && <p id="sv-login-password-error" className="sv-login-field-error" role="alert">{fieldErrors.password}</p>}
 
                 <div className="sv-admin-forgot-row">
                   <button

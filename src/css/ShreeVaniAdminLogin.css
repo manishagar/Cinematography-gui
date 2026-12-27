@@ -363,3 +363,38 @@
 .sv-login-redesign .sv-admin-login-success { color: #21663b; background: #edf8ef; padding: 12px; border-radius: 8px; overflow-wrap: anywhere; }
 .sv-login-redesign .sv-admin-login-error { overflow-wrap: anywhere; }
 .sv-login-redesign button:focus-visible, .sv-login-redesign a:focus-visible { outline: 2px solid #a4461b; outline-offset: 3px; }
+
+/* Shared login field validation */
+.sv-login-redesign .sv-login-field-error,
+.sv-login-redesign .sv-recovery-field-error {
+    color: #b42318;
+    font-size: 13px;
+    line-height: 1.4;
+    margin: 0 0 4px;
+    font-weight: 500;
+}
+.sv-login-redesign input[aria-invalid="true"]:not(#sv-admin-password),
+.sv-login-redesign .sv-admin-password-field.sv-login-invalid {
+    border-color: #dc2626;
+}
+.sv-login-redesign input[aria-invalid="true"]:not(#sv-admin-password):focus,
+.sv-login-redesign .sv-admin-password-field.sv-login-invalid:focus-within {
+    box-shadow: 0 0 0 3px #dc26261a;
+}
+
+/* Password visibility icon */
+.sv-login-redesign .sv-admin-password-field .sv-password-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 8px;
+    color: #aa541e;
+}
+.sv-login-redesign .sv-password-toggle:hover:not(:disabled) { color: #78350f; }
+.sv-login-redesign .sv-password-toggle:disabled { opacity: .5; cursor: not-allowed; }
+.sv-login-redesign .sv-password-toggle:focus-visible { outline-offset: -4px; }
+.sv-login-redesign .sv-password-toggle svg { display: block; }
