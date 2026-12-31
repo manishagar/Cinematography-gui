@@ -104,7 +104,7 @@ export default function SecuritySettings() {
 
       {data && (
 
-        <form onSubmit={save}>
+        <form className="sv-personal-panel" onSubmit={save}>
 
           <h2>Authentication Preferences</h2>
 
@@ -176,7 +176,7 @@ export default function SecuritySettings() {
 
             <strong>Two-Factor Authentication</strong>
 
-            <span>Not available yet</span>
+            <span>Manage authenticator below</span>
 
           </div>
 
@@ -213,7 +213,7 @@ export default function SecuritySettings() {
       )}
 
       {data && <MfaSetup />}
-      {data && <TrustedDeviceManagement api={api} readOnly />}
+      {data && <TrustedDeviceManagement api={api} readOnly={false} />}
     </section>
 
   );

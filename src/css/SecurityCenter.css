@@ -4,3 +4,71 @@
 .sc24 .sc24-layout > article > footer small, .sc24 .sc24-layout > article > footer label { color: #51375b; }
 .sc24 .sc24-layout > article > footer button { margin: 0; }
 .sc24 .sc24-layout > article > footer button:disabled { opacity: 1; color: #716976; background: #e9e5eb; }
+
+/* Shared policy editor: scoped to Security Center only. */
+.sc24 .sc24-layout > article > .sc24-policy-footer { display:block; padding:20px; background:#f8f6f9; }
+.sc24 .sc24-policy-form { display:grid; gap:16px; width:100%; min-width:0; }
+.sc24 .sc24-policy-top { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 16px; align-items:end; }
+.sc24 .sc24-policy-label { display:grid; gap:7px; font-size:14px; font-weight:600; min-width:0; }
+.sc24 .sc24-policy-label input { width:100%; min-width:0; background:#fff; font:inherit; font-weight:400; min-height:44px; }
+.sc24 .sc24-policy-status { grid-column:1/-1; grid-row:2; margin:0; font-size:13px; color:#65576b; }
+.sc24 .sc24-preview-button { grid-column:2; grid-row:1; min-height:44px; font-weight:600; }
+.sc24 .sc24-policy-preview { display:grid; gap:14px; padding:18px; background:#fff; border:1px solid #e5dfe7; border-radius:12px; min-width:0; }
+.sc24 .sc24-policy-preview h3 { margin:0; line-height:1.4; font-family:inherit; font-size:17px; font-weight:600; }
+.sc24 .sc24-policy-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; }
+.sc24 .sc24-policy-metrics > div { padding:14px; background:#f7f4f8; border:1px solid #e8e1ea; border-radius:9px; }
+.sc24 .sc24-policy-metrics dt { font-size:13px; color:#65576b; }
+.sc24 .sc24-policy-metrics dd { margin:6px 0 0; font-size:25px; font-weight:700; overflow-wrap:anywhere; }
+.sc24 .sc24-policy-impact { background:#fff8ef; border:1px solid #efdfc9; border-left:3px solid #b8522c; border-radius:8px; padding:14px; color:#60462f; }
+.sc24 .sc24-policy-impact h4 { margin:0 0 8px; font-size:14px; }
+.sc24 .sc24-policy-impact ul { margin:0; padding:0 0 0 20px; list-style:disc outside; display:grid; gap:7px; }
+.sc24 .sc24-policy-impact li { font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
+.sc24 .sc24-policy-password { max-width:420px; width:100%; }
+.sc24 .sc24-policy-actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.sc24 .sc24-policy-actions button { min-height:44px; padding:10px 20px; font-weight:600; }
+.sc24 .sc24-policy-actions .sc24-save-button:not(:disabled) { background:#34233c; border-color:#34233c; color:#fff; }
+.sc24 .sc24-policy-actions .sc24-save-button:not(:disabled):hover { background:#503658; }
+.sc24 .sc24-policy-form :is(button,input):focus-visible { outline:2px solid #9a623f; outline-offset:2px; }
+.sc24 .sc24-policy-mode { display:block; padding-top:12px; border-top:1px solid #e5dfe7; font-size:12px; line-height:1.5; }
+@media(max-width:600px) { .sc24 .sc24-layout > article > .sc24-policy-footer { padding:12px; } .sc24 .sc24-policy-top,.sc24 .sc24-policy-metrics { grid-template-columns:1fr; } .sc24 .sc24-policy-status,.sc24 .sc24-preview-button { grid-column:auto; grid-row:auto; } .sc24 .sc24-policy-preview { padding:12px; } .sc24 .sc24-policy-actions button { flex:1 1 130px; } }
+
+/* Advanced security forms and diagnostics. */
+.sc24 .sc24-advanced {display:grid;gap:16px;min-width:0;}
+.sc24 .sc24-advanced p,.sc24 .sc24-readiness p {margin:0;line-height:1.55;}
+.sc24 .sc24-advanced-toolbar {display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;}
+.sc24 .sc24-advanced-toolbar label {flex:1 1 220px;max-width:420px;}
+.sc24 .sc24-advanced label {display:grid;gap:7px;font-size:14px;font-weight:600;min-width:0;}
+.sc24 .sc24-advanced input,.sc24 .sc24-advanced select {width:100%;min-width:0;min-height:44px;box-sizing:border-box;border:1px solid #ded6dc;border-radius:8px;padding:10px;background:#fff;color:#34233c;font:inherit;font-weight:400;}
+.sc24 .sc24-advanced-panel {display:grid;gap:14px;padding:18px;border:1px solid #e5dfe7;border-radius:12px;background:#f8f6f9;min-width:0;}
+.sc24 .sc24-advanced-panel h3 {margin:0;font-family:inherit;font-size:17px;font-weight:600;}
+.sc24 .sc24-advanced-form {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;align-items:end;}
+.sc24 .sc24-advanced-actions {grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;}
+.sc24 .sc24-advanced button,.sc24 .sc24-readiness button {min-height:44px;font-weight:600;}
+.sc24 .sc24-advanced-actions button:first-child:not(:disabled),.sc24 .sc24-advanced-toolbar button:first-of-type:not(:disabled) {background:#34233c;color:white;border-color:#34233c;}
+.sc24 .sc24-readiness {margin-top:18px;}
+.sc24 .sc24-readiness button {justify-self:start;}
+.sc24 .sc24-readiness-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin:0;}
+.sc24 .sc24-readiness-grid>div {background:white;border:1px solid #e5dfe7;border-radius:9px;padding:14px;min-width:0;}
+.sc24 .sc24-readiness-grid>div:last-child {grid-column:1/-1;background:#fff8ef;border-color:#efdfc9;}
+.sc24 .sc24-readiness-grid dt {font-size:13px;color:#65576b;}
+.sc24 .sc24-readiness-grid dd {margin:6px 0 0;font-weight:600;overflow-wrap:anywhere;}
+.sc24 .sc24-advanced .sc24-table {border:1px solid #e5dfe7;border-radius:10px;}
+.sc24 .sc24-advanced .sc24-table table {min-width:550px;}
+.sc24 .sc24-advanced .sc24-table td button {margin:3px;}
+.sc24 .sc24-empty {padding:16px;text-align:center;color:#65576b;background:#f8f6f9;border-radius:8px;}
+.sc24 .sc24-advanced :is(input,select,button):focus-visible,.sc24 .sc24-readiness button:focus-visible {outline:2px solid #9a623f;outline-offset:2px;}
+@media(max-width:600px){.sc24 .sc24-advanced-toolbar label{max-width:none;flex-basis:100%;}.sc24 .sc24-advanced-toolbar button{flex:1 1 140px;}.sc24 .sc24-advanced-panel{padding:12px;}}
+
+/* FIX.4: local feedback and advanced form alignment */
+.sc24 .sc24-local-error {background:#fff1ee;border:1px solid #e8b9ae;border-radius:8px;padding:12px;color:#842e20;margin:10px 0;overflow-wrap:anywhere;}
+.sc24 .sc24-advanced-form {grid-template-columns:repeat(3,minmax(0,1fr));}
+.sc24 .sc24-mfa-readiness {margin:16px 0;}
+@media(max-width:1100px){.sc24 .sc24-advanced-form{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:600px){.sc24 .sc24-advanced-form{grid-template-columns:1fr;}}
+
+/* Maintenance schedule and message fields */
+.sc24 .sc24-maintenance-message,.sc24 .sc24-maintenance-date {width:100%; min-width:0; box-sizing:border-box; border:1px solid #ded6dc; border-radius:8px; padding:12px; font:inherit; color:#34233c; background:white;}
+.sc24 .sc24-maintenance-message {min-height:100px; resize:vertical;}
+.sc24 .sc24-value:has(.sc24-maintenance-message),.sc24 .sc24-value:has(.sc24-maintenance-date) {width:min(100%,420px);}
+.sc24 .sc24-maintenance-message:disabled {background:#f7f6f4;}
+@media(max-width:600px){.sc24 .sc24-field:has(.sc24-maintenance-message),.sc24 .sc24-field:has(.sc24-maintenance-date){flex-direction:column;align-items:stretch;}}

@@ -86,7 +86,8 @@ export default function ForgotPassword({ onBack }) {
     e.preventDefault(); if (lock.current) return;
     if (step === 0) {
       const value = email.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || value.length > 254) return fail("Enter a valid registered email address.", "email");
+      if (!value) return fail("Registered email is required.", "email");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || value.length > 254) return fail("Please enter a valid email address.", "email");
       if (Date.now() < resendAt) return fail("Please wait until the resend cooldown ends.");
       setEmail(value); request("send", { email: value });
     } else if (step === 1) {
