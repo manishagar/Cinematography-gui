@@ -71,13 +71,36 @@ const ShreeVaniAdminLogin = () => {
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
   const [loginMethod, setLoginMethod] = useState("password");
+  const [capabilities, setCapabilities] = useState(null);
+  const [capabilityError, setCapabilityError] = useState(false);
+  const [capabilityRetry, setCapabilityRetry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setCapabilities(null);
+    setCapabilityError(false);
+    let timer;
+    const load = () => api.get("/admin/users/admin/authentication/capabilities", { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        if (![data?.passwordLoginEnabled, data?.emailOtpLoginEnabled, data?.passwordRecoveryEnabled].every(v => typeof v === "boolean")) throw new Error("Invalid capabilities");
+        setCapabilities(data);
+        setCapabilityError(false);
+        setLoginMethod(previous => previous === "password" && data.passwordLoginEnabled || previous === "otp" && data.emailOtpLoginEnabled || previous === "forgot" && data.passwordRecoveryEnabled ? previous : data.passwordLoginEnabled ? "password" : data.emailOtpLoginEnabled ? "otp" : "password");
+      })
+      .catch(() => { if (!controller.signal.aborted) { setCapabilityError(true); setCapabilities(null); } })
+      .finally(() => { if (!controller.signal.aborted) timer = setTimeout(load, 15000); });
+    load();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [capabilityRetry]);
 
   const loginLock = useRef(false);
   const [challenge,setChallenge]=useState(null);
   const [mfaCode,setMfaCode]=useState("");
 
   const switchMethod = (method) => {
-    if (loading || loginLock.current) return;
+    if (loading || loginLock.current || !capabilities) return;
+    if (method === "password" && !capabilities.passwordLoginEnabled) method = capabilities.emailOtpLoginEnabled ? "otp" : "forgot";
+    if ((method === "otp" && !capabilities.emailOtpLoginEnabled) || (method === "forgot" && !capabilities.passwordRecoveryEnabled)) return;
     setFieldErrors({});
     setPassword("");
     setShowPassword(false);
@@ -110,7 +133,7 @@ const ShreeVaniAdminLogin = () => {
 
   const handleLogin = async (event) => {
     event.preventDefault();
-    if (loginLock.current || loading || loginMethod !== "password") return;
+    if (!capabilities?.passwordLoginEnabled || loginLock.current || loading || loginMethod !== "password") return;
     setSuccessMessage("");
     setError("");
     setPasswordExpired(false);
@@ -195,7 +218,7 @@ const ShreeVaniAdminLogin = () => {
             </div>
 
             {/* Title */}
-            {loginMethod !== "forgot" && <>
+            {loginMethod !== "forgot" && !capabilities?.maintenanceActive && <>
               <div className="sv-login-welcome">WELCOME BACK</div>
               <h1>Admin Login<span className="sv-login-dot">.</span></h1>
 
@@ -204,19 +227,29 @@ const ShreeVaniAdminLogin = () => {
               </p>
 
               <div className="sv-otp-tabs" role="group" aria-label="Login method">
-                <button type="button" aria-pressed={loginMethod === "password"}
-                  disabled={loading} onClick={() => switchMethod("password")}>Login with Password</button>
-                <button type="button" aria-pressed={loginMethod === "otp"}
-                  disabled={loading} onClick={() => switchMethod("otp")}>Login with OTP</button>
+                {capabilities?.passwordLoginEnabled && <button type="button" aria-pressed={loginMethod === "password"}
+                  disabled={loading} onClick={() => switchMethod("password")}>Login with Password</button>}
+                {capabilities?.emailOtpLoginEnabled && <button type="button" aria-pressed={loginMethod === "otp"}
+                  disabled={loading} onClick={() => switchMethod("otp")}>Login with OTP</button>}
               </div>
             </>}
+            {!capabilities && !capabilityError && <p role="status">Loading available login methods…</p>}
+            {capabilityError && <div role="alert" className="sv-admin-login-error">Unable to load login methods. <button type="button" onClick={() => setCapabilityRetry(n => n + 1)}>Retry</button></div>}
+            {capabilities?.maintenanceActive && <section className="sv-maintenance-notice" role="status">
+              <h1>Scheduled maintenance</h1>
+              <p>{capabilities.maintenanceMessage || "System maintenance is in progress. Please try again later."}</p>
+              {capabilities.maintenanceEndAt && <p>Expected completion: {new Date(capabilities.maintenanceEndAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
+              <p>Login availability is checked automatically every 15 seconds.</p>
+              {capabilities.passwordRecoveryEnabled && loginMethod !== "forgot" && <button type="button" onClick={() => switchMethod("forgot")}>Forgot Password?</button>}
+            </section>}
+            {capabilities && !capabilities.maintenanceActive && !capabilities.passwordLoginEnabled && !capabilities.emailOtpLoginEnabled && <p role="status">Sign-in is currently unavailable.</p>}
             {sessionNotice && <div role="alert" className="sv-admin-login-error">
               <strong>Session ended</strong><p>{sessionNotice}</p>
               <button type="button" className="sv-admin-forgot-link" onClick={() => setSessionNotice("")}>Dismiss</button>
             </div>}
-            {loginMethod === "otp" && <OtpLogin onBusyChange={setLoading} />}
-            {loginMethod === "forgot" && <ForgotPassword onBack={() => switchMethod("password")} />}
-            {loginMethod === "password" && <div>
+            {capabilities?.emailOtpLoginEnabled && loginMethod === "otp" && <OtpLogin onBusyChange={setLoading} />}
+            {capabilities?.passwordRecoveryEnabled && loginMethod === "forgot" && <ForgotPassword onBack={() => switchMethod("password")} />}
+            {capabilities?.passwordLoginEnabled && loginMethod === "password" && <div>
               {/* Login Form */}
               <form onSubmit={handleLogin} aria-busy={loading} noValidate>
 
@@ -294,7 +327,7 @@ const ShreeVaniAdminLogin = () => {
 
                 {fieldErrors.password && <p id="sv-login-password-error" className="sv-login-field-error" role="alert">{fieldErrors.password}</p>}
 
-                <div className="sv-admin-forgot-row">
+                {capabilities?.passwordRecoveryEnabled && <div className="sv-admin-forgot-row">
                   <button
                     type="button"
                     className="sv-admin-forgot-link"
@@ -303,7 +336,7 @@ const ShreeVaniAdminLogin = () => {
                   >
                     Forgot Password?
                   </button>
-                </div>
+                </div>}
 
                 </>}
                 {successMessage && <p role="status" className="sv-admin-login-success">{successMessage}</p>}

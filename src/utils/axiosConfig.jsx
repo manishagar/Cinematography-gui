@@ -32,6 +32,7 @@ api.interceptors.request.use(
     const method = (config.method || "get").toUpperCase();
     const target = new URL(config.url || "", config.baseURL || CLEAN_BASE_URL);
     const isPublicAuthRequest = target.origin === new URL(CLEAN_BASE_URL).origin && (
+      (method === "GET" && target.pathname === "/admin/users/admin/authentication/capabilities") ||
       (method === "POST" && target.pathname === "/admin/users/admin/login") ||
       (method === "PUT" && target.pathname === "/admin/users/admin/user/changeExpiredPassword")
     );
@@ -108,7 +109,7 @@ export function refreshSession(expected = currentToken()) { return coordinate(ex
 
 function excluded(path) {
  const prefix = "/admin/users/admin/";
- return ["login", "user/changeExpiredPassword", "logout", "sessions/logout-all", "session/refresh"].some(p => path === prefix + p)
+ return ["authentication/capabilities", "login", "user/changeExpiredPassword", "logout", "sessions/logout-all", "session/refresh"].some(p => path === prefix + p)
   || path.startsWith(prefix + "otp/") || path.startsWith(prefix + "password/forgot/")
   || /^\/admin\/users\/admin\/sessions\/[^/]+\/logout$/.test(path);
 }
