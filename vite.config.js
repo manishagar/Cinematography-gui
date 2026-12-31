@@ -14,6 +14,8 @@ export default defineConfig(({ mode, command, isPreview }) => {
 
     const host = env.HOST || 'desktop-s31r7k7'
 
+    let https = undefined
+
 
    if (isDevelopment) {
 
