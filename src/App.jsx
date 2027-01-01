@@ -102,6 +102,8 @@ export default function App() {
 
         <Route path="/shree-vani/admin/settings/security" element={<ProtectedRoute><ShreeVaniAdminDashboard /></ProtectedRoute>} />
         <Route path="/shree-vani/admin/settings/login-history" element={<ProtectedRoute><ShreeVaniAdminDashboard /></ProtectedRoute>} />
+        <Route path="/shree-vani/admin/settings/audit" element={<ProtectedRoute><ShreeVaniAdminDashboard /></ProtectedRoute>} />
+        <Route path="/shree-vani/admin/settings/notifications" element={<ProtectedRoute><ShreeVaniAdminDashboard /></ProtectedRoute>} />
         <Route path="/shree-vani/admin/settings/security-center" element={<ProtectedRoute><ShreeVaniAdminDashboard /></ProtectedRoute>} />
         {/* Normal Change Password */}
         <Route
