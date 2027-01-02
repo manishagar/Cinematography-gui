@@ -17,3 +17,5 @@
 .sv-security .sv-trusted-panel form button { justify-self:start; }
 .sv-security .sv-device-empty { padding:16px; text-align:center; background:#f7f4f8; border-radius:8px; }
 @media(max-width:640px){ .sv-security .sv-trusted-panel form {grid-template-columns:1fr;} .sv-security .sv-mfa-actions {align-items:stretch;flex-direction:column;} .sv-security .sv-sec-row {flex-wrap:wrap;} }
+
+.sv-history-status{display:inline-block;border-radius:20px;padding:4px 10px;background:#e2e8f0;color:#334155}.sv-history-status[data-status=SUCCESS]{background:#dcfce7;color:#166534}.sv-history-status[data-status=FAILED]{background:#fee2e2;color:#991b1b}

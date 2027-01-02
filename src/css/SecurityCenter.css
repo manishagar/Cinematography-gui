@@ -72,3 +72,5 @@
 .sc24 .sc24-value:has(.sc24-maintenance-message),.sc24 .sc24-value:has(.sc24-maintenance-date) {width:min(100%,420px);}
 .sc24 .sc24-maintenance-message:disabled {background:#f7f6f4;}
 @media(max-width:600px){.sc24 .sc24-field:has(.sc24-maintenance-message),.sc24 .sc24-field:has(.sc24-maintenance-date){flex-direction:column;align-items:stretch;}}
+
+.sc24-layout nav{position:sticky;top:12px;max-height:75vh;overflow:auto}.sc24 button:focus-visible{outline:2px solid #6d45a5;outline-offset:2px}.sc24-field:nth-child(even){background:#faf9fc}.sc24-field{padding-inline:10px}.sc24-warning{border-radius:8px}@media(max-width:900px){.sc24-layout nav{position:static;max-height:none}}
